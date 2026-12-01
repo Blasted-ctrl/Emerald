@@ -17,8 +17,8 @@ ads or analytics. Everything lives in a SQLite database on the device and works
 offline. The only feature that will ever reach the network is the AI tutor, and
 only for material you explicitly choose to send.
 
-- **Status:** Phase 1 (Foundation) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
-- **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · SQLite · Zustand
+- **Status:** Phase 2 (Notebooks and documents) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
+- **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · Gesture Handler 3 · Skia · SQLite · Zustand
 
 ## Contents
 
@@ -26,6 +26,8 @@ only for material you explicitly choose to send.
 - [What's coming](#whats-coming)
 - [Getting started](#getting-started)
 - [Running on the Galaxy Tab S10](#running-on-the-galaxy-tab-s10)
+- [Writing with the S Pen](#writing-with-the-s-pen)
+- [Building on Windows without the cloud](#building-on-windows-without-the-cloud)
 - [Building an installable APK](#building-an-installable-apk)
 - [Updating without losing data](#updating-without-losing-data)
 - [Environment variables](#environment-variables)
@@ -50,18 +52,20 @@ only for material you explicitly choose to send.
 | **Study log** | Log time studied away from the timer. Delete sessions from history. |
 | **Calendar** | Week agenda combining class times, exams, deadlines and logged study, with week navigation. |
 | **Search** | One search across courses (name, code, professor), assignments, exams, notebooks, documents, flashcards and tutor conversations, including message text. |
-| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, semesters, schema info. |
+| **Notebooks** | Handwritten notes on a continuous, zoomable page stack. Pressure-sensitive pen, pencil and highlighter; whole-stroke and partial erasers; lasso select to move, resize, recolour or delete; text boxes; lines, rectangles and ellipses; undo and redo. Seven papers: blank, lined, grid, dotted, engineering, Cornell, isometric. Add, duplicate, reorder and delete pages; change paper per page. Everything saves as you write. Export to a vector PDF. |
+| **Documents** | Import PDFs from the Android file picker (the original is copied, never changed). Continuous scrolling with pinch-zoom, page thumbnails, bookmarks, text search, resume where you left off. Switch to annotate mode to write, highlight and add text on the pages; annotations are stored separately and export into an annotated PDF that keeps the original pages sharp and searchable. |
+| **Split view** | A document and a notebook side by side with a draggable divider, from the editor's header. |
+| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, semesters, schema info. |
 | **Navigation** | Collapsible sidebar on tablets (≥768 dp wide); bottom bar plus a "More" sheet on phones. Android back returns to Overview from any destination. |
 
-Destinations for later phases (Notebooks, Documents, AI Tutor, Practice exams,
-Flashcards, Analytics) open an honest "not built yet" page that says which phase
-delivers them. Nothing in the app is a decorative button that does nothing.
+Destinations for later phases (AI Tutor, Practice exams, Flashcards, Analytics)
+open an honest "not built yet" page that says which phase delivers them.
+Nothing in the app is a decorative button that does nothing.
 
 ## What's coming
 
 | Phase | Focus |
 | --- | --- |
-| 2 | Handwriting engine on Skia with a native Android stylus module (pressure, tool type, hover, palm rejection), paper templates, multi-page notebooks, PDF import, rendering and annotation, split view |
 | 3 | Secure AI backend, streaming tutor with seven modes, LaTeX/Markdown/code rendering, document-grounded answers with real page references |
 | 4 | Flashcards with FSRS spaced repetition, practice exams with deterministic and AI-assisted grading, weak-topic tracking |
 | 5 | Full calendar (month/day, recurring events, study plans), analytics, backup and restore |
@@ -122,7 +126,39 @@ npm run web          # browser preview for quick UI work; data is stored in the 
 3. Allow installing apps from your browser or file manager when Android asks (needed to sideload an APK).
 4. Install the development build or the preview APK (below), then open Emerald.
 
-Use the S Pen for handwriting once Phase 2 lands; finger gestures stay reserved for scrolling, zooming and navigation.
+## Writing with the S Pen
+
+- **The pen writes, fingers navigate.** One finger scrolls, two fingers pinch to zoom, and anything that is not a finger (the S Pen, a mouse) writes. Because finger and palm contacts never draw while finger drawing is off, resting your hand on the screen is safe.
+- **Finger drawing** (the hand button in the toolbar, or Settings → Notebooks and pen) lets one finger write; two fingers then scroll.
+- **Pressure** comes from the pen's reported pressure through Android's `MotionEvent`; the pen line thins at light pressure. Fingers and mice draw at a fixed medium pressure.
+- **Tools:** pen, pencil, highlighter, eraser (tap it again to switch between whole-stroke and partial), lasso, text, and shapes (line, rectangle, ellipse).
+- **Lasso:** circle ink or text, then drag inside the dashed box to move it or pull the corner dot to resize. Recolour or delete from the toolbar.
+- In a document, tap the pen icon in the header to switch between reading (the pen scrolls) and annotating (the pen writes).
+- Android 14+ may offer its own "handwriting to text" when the pen taps a text box. That is the system feature and works with Emerald's text tool.
+
+These behaviours were verified with injected stylus events on an emulator, not yet with a physical S Pen. See [Known limitations](#known-limitations).
+
+## Building on Windows without the cloud
+
+You can build and run Emerald locally instead of using EAS. This machine was set up with:
+
+| Component | Location |
+| --- | --- |
+| JDK 17 (Microsoft OpenJDK) | `JAVA_HOME` user variable |
+| Android SDK, NDK 27.1, CMake 3.22.1, platform 37, Android 16 tablet image | `C:\Android\Sdk` (`ANDROID_HOME` user variable, tools on `PATH`) |
+| Tablet emulator | AVD `emerald_tablet` (Pixel Tablet, 2560×1600) |
+
+```powershell
+emulator -avd emerald_tablet          # start the tablet emulator (or plug in the Tab S10 with USB debugging)
+npx expo run:android                  # build the debug app, install it and start Metro
+```
+
+On a slow first build, `npx expo run:android` can take 10 to 15 minutes; later builds take about a minute.
+
+React Native's C++ build produces file paths longer than Windows' 260-character limit. The config plugin in
+[`plugins/with-windows-cmake-paths.js`](plugins/with-windows-cmake-paths.js) sets `CMAKE_OBJECT_PATH_MAX` so CMake
+shortens them; nothing on your system needs to change. If you ever see `Filename longer than 260 characters`,
+delete `android/app/.cxx` and build again.
 
 ## Building an installable APK
 
@@ -213,24 +249,29 @@ emerald/
 │   ├── components/        Shared UI: design-system primitives, BrandMark, CourseIcon
 │   ├── features/          One folder per area: screens, feature components, queries
 │   │   ├── dashboard/  courses/  assignments/  exams/  focus/
+│   │   ├── ink/           Handwriting engine: model, geometry, outlines, paper, Skia drawing
+│   │   │   └── surface/   Paged ink surface: gestures, viewport, controller, undo history, text
+│   │   ├── notebooks/  documents/  editor/ (split view)  export/ (PDF)
 │   │   ├── calendar/  search/  settings/  navigation/  planned/
 │   ├── database/
 │   │   ├── client.ts      Opens SQLite, enables foreign keys/WAL, runs migrations
 │   │   ├── migrations/    Ordered, append-only schema migrations
 │   │   └── repositories/  All SQL lives here, behind small typed functions
-│   ├── services/          Platform services (local notifications)
+│   ├── services/          Platform services (local notifications, PDF import and page rendering)
 │   ├── stores/            Zustand stores: settings, focus timer, overlays, data versions
 │   ├── hooks/             useQuery, useNow, useLayout
 │   ├── theme/             Tokens, colour palettes, ThemeProvider
 │   ├── types/             Domain models
 │   └── utils/             Dates, ids, navigation helpers
+├── modules/
+│   └── emerald-pdf/       Local Expo module: PDF page rendering and text (Kotlin PdfRenderer, Swift PDFKit)
+├── plugins/               Expo config plugins (Windows C++ path fix)
 ├── tests/                 Jest tests (repositories run real SQL via node:sqlite)
 ├── ROADMAP.md
 └── README.md
 ```
 
-`modules/` (native stylus integration) and `server/` (AI backend) are added in
-Phases 2 and 3.
+`server/` (AI backend) is added in Phase 3.
 
 > Routes live in `src/app` rather than a root `app/` because that is the Expo SDK 58 default and keeps all source under `src/`.
 
@@ -258,6 +299,28 @@ Screen (features/*)  ──reads──▶  useQuery(fetcher, tables)  ──▶ 
   never fights with background refreshes. Unsaved changes ask before closing,
   including the Android back gesture.
 
+### Handwriting engine
+
+```
+gesture (UI thread) ──▶ live stroke shared value ──▶ Skia path drawn every frame
+        │ pen up
+        ▼
+InkController (JS) ──▶ SQLite (saved immediately) ──▶ page picture re-recorded ──▶ live stroke cleared
+```
+
+- Every page is **1000 units wide**; ink is stored in those units, so it does not
+  depend on zoom, screen density or orientation. PDF pages use the same space, which
+  is what keeps annotations anchored.
+- The pen's outline (width following pressure, round caps) is computed by the same
+  worklet code on the UI thread while you write and on the JS thread once committed,
+  so a stroke does not change shape when you lift the pen.
+- Committed strokes are recorded into one Skia picture per page; only pages near the
+  viewport are drawn, and PDF page images are requested at a resolution that follows
+  the zoom and dropped when they scroll far away.
+- Undo and redo are a list of "these strokes left, these arrived" operations, so every
+  edit (writing, erasing, partial erasing, moving, recolouring, text) undoes the same way.
+- `inkRepo` stores strokes as 5-byte points in BLOBs for notebooks and PDF annotations alike.
+
 ## Data model and safety
 
 The first migration creates the full normalized schema for every phase, so
@@ -277,9 +340,10 @@ later features add behaviour rather than reshape tables:
   assignments, exam dates) and keeps your own work (notebooks, documents, decks,
   practice exams, conversations, study history) as unfiled. The confirmation
   lists both groups with counts before anything happens.
-- **Handwriting** will be stored as vector strokes with bounding boxes for fast
-  hit-testing, never as flattened images. **PDFs** are kept untouched; annotations
-  live in their own table in page-relative coordinates.
+- **Handwriting** is stored as vector strokes with bounding boxes for fast
+  hit-testing, never as flattened images. **PDFs** are copied into Emerald and kept
+  untouched; annotations live in their own table in page-relative coordinates
+  (migration 2 gave them the same binary ink storage as notebooks).
 - **Nothing is deleted silently.** Destructive actions confirm; reversible ones
   (completing an assignment, archiving a course) offer Undo.
 
@@ -316,19 +380,29 @@ npx expo-doctor     # SDK and dependency health
 
 The repository tests run the real migrations and SQL against Node's built-in
 SQLite, covering cascade/unfile behaviour on course deletion, ordering, search
-escaping, settings validation, and study-time aggregation across midnight. The
-focus timer is tested as a pure state machine, including sessions that sleep
-through phase boundaries.
+escaping, settings validation, study-time aggregation across midnight, notebook
+page ordering and duplication, and ink storage for notebooks and PDFs. The focus
+timer is tested as a pure state machine. The ink engine is tested for encoding,
+hit-testing, partial erase, lasso, outlines, paper geometry, the viewport and
+undo history; the PDF export test checks that exported ink lands where it was
+written on the page.
 
 ## Known limitations
 
-- Not yet run on a physical Galaxy Tab S10 or an Android emulator. Phase 1 was
-  verified with the automated checks above and in the web preview at tablet and
-  phone sizes.
-- S Pen pressure, hover and palm rejection are Phase 2 work and are not claimed yet.
+- **Not yet run on a physical Galaxy Tab S10 or S Pen.** Phases 1 and 2 were verified
+  with the automated checks and on an Android 16 tablet emulator with injected stylus
+  input. Real pen pressure, writing latency and palm behaviour still need a session on
+  the tablet.
+- No hover cursor yet, and the S Pen side button / eraser end are not mapped to the
+  eraser (they currently draw like the pen tip).
+- Text search finds the page and shows a snippet; it does not highlight the match on
+  the page. Search needs Android 15+ (text extraction) and a PDF with a text layer.
+- Annotated export skips annotations on rotated PDF pages (it reports how many).
+- Text boxes use the standard PDF font on export, so characters outside Latin-1
+  (for example ∫ or ✓) export as `?`.
 - On Android 14+, exact-time notifications need the exact-alarm permission, which
   is not requested yet, so a focus-end notification can arrive slightly late.
   The timer itself is always correct.
-- Keyboard shortcuts are planned alongside the notebook editor.
+- Keyboard shortcuts are not wired up yet.
 
 See [ROADMAP.md](ROADMAP.md) for the complete list.
