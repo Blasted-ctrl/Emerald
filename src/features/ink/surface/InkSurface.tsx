@@ -1,0 +1,796 @@
+import {
+  Canvas,
+  Circle,
+  DashPathEffect,
+  Group,
+  Image as SkiaImage,
+  Path,
+  Picture,
+  Rect,
+  Skia,
+  type SkImage,
+} from '@shopify/react-native-skia';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { AppState, PixelRatio, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  GestureDetector,
+  GestureStateManager,
+  PointerType,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
+import {
+  useAnimatedReaction,
+  useDerivedValue,
+  useSharedValue,
+  withDecay,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { isInkTool, useInkSettings } from '@/stores/inkSettingsStore';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { shapePoints } from '../geometry';
+import { smoothPoint } from '../outline';
+import { inkPath, paperPicture, polylinePath } from '../skia';
+import { DEFAULT_PRESSURE, TOOL_DEFAULTS, type PaperTemplate, type TextElement } from '../types';
+import { InkController, type SurfacePage } from './controller';
+import { TextLayer } from './TextLayer';
+import {
+  clampTranslation,
+  DOC_MARGIN,
+  fitWidthScale,
+  layoutPages,
+  MAX_ZOOM_FACTOR,
+  MIN_ZOOM_FACTOR,
+  nearestPage,
+  pageAtY,
+  visibleRange,
+} from './viewport';
+
+export type PageBackground =
+  | { kind: 'paper'; template: PaperTemplate }
+  | { kind: 'image' };
+
+export type SurfacePageSpec = SurfacePage & { background: PageBackground };
+
+export type InkSurfaceHandle = {
+  undo: () => void;
+  redo: () => void;
+  scrollToPage: (index: number, animated?: boolean) => void;
+  fitWidth: () => void;
+  deleteSelection: () => void;
+  recolorSelection: (color: string) => void;
+  clearSelection: () => void;
+  controller: InkController;
+};
+
+export type InkSurfaceState = {
+  canUndo: boolean;
+  canRedo: boolean;
+  hasSelection: boolean;
+  currentPage: number;
+  /** Increments whenever any page's ink changes (e.g. to refresh thumbnails). */
+  inkVersion: number;
+};
+
+type Props = {
+  pages: SurfacePageSpec[];
+  /** Raster backgrounds for 'image' pages (PDF pages). Called for visible pages only. */
+  loadBackground?: (pageIndex: number, pixelWidth: number) => Promise<SkImage | null>;
+  initialPage?: number;
+  readOnly?: boolean;
+  onStateChange?: (state: InkSurfaceState) => void;
+  /** Rendered above the canvas, below text editing (e.g. search highlights). */
+  overlay?: (pageIndex: number) => ReactNode;
+};
+
+// Gesture modes (numbers so worklets can compare cheaply).
+const MODE_NONE = 0;
+const MODE_INK = 1;
+const MODE_SHAPE = 2;
+const MODE_ERASE = 3;
+const MODE_LASSO = 4;
+const MODE_MOVE = 5;
+const MODE_RESIZE = 6;
+
+const EMPTY_PATH = Skia.PathBuilder.Make().build();
+const RESOLUTION_BUCKETS = [900, 1400, 2000, 2800];
+
+/**
+ * A vertically scrolling, zoomable stack of pages that can be written on.
+ * Stylus and mouse draw; fingers scroll and pinch-zoom (one finger draws
+ * instead when finger drawing is enabled, and two fingers scroll).
+ */
+export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurface(
+  { pages, loadBackground, initialPage = 0, readOnly = false, onStateChange },
+  ref,
+) {
+  const { colors } = useTheme();
+  const settings = useInkSettings();
+  const [controller] = useState(() => new InkController());
+  useSyncExternalStore(controller.subscribe, controller.getVersion);
+
+  const layout = useMemo(() => layoutPages(pages), [pages]);
+  const [view, setView] = useState({ width: 0, height: 0 });
+  const [range, setRange] = useState<[number, number]>([0, Math.min(2, pages.length - 1)]);
+  const [current, setCurrent] = useState(initialPage);
+  const [editing, setEditing] = useState<{ index: number; original: TextElement | null; element: TextElement } | null>(null);
+  const [backgrounds, setBackgrounds] = useState<Map<string, { image: SkImage; width: number }>>(new Map());
+
+  // ---- Shared values --------------------------------------------------------
+  const scale = useSharedValue(1);
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const viewW = useSharedValue(0);
+  const viewH = useSharedValue(0);
+  const offsets = useSharedValue<number[]>(layout.offsets);
+  const heights = useSharedValue<number[]>(layout.heights);
+  const docWidth = useSharedValue(layout.width);
+  const docHeight = useSharedValue(layout.total);
+  const baseScale = useSharedValue(1);
+
+  const toolSV = useSharedValue<string>(settings.tool);
+  const shapeSV = useSharedValue<string>(settings.shapeTool);
+  const fingerSV = useSharedValue(settings.fingerDrawing);
+  const eraserRadiusSV = useSharedValue(settings.eraserRadius);
+  const readOnlySV = useSharedValue(readOnly);
+
+  const mode = useSharedValue(MODE_NONE);
+  const pointerSV = useSharedValue<number>(PointerType.TOUCH);
+  const livePage = useSharedValue(-1);
+  const live = useSharedValue<number[]>([]);
+  const lastX = useSharedValue(0);
+  const lastY = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const rawX = useSharedValue(0);
+  const rawY = useSharedValue(0);
+  const rawP = useSharedValue(DEFAULT_PRESSURE);
+  const eraserX = useSharedValue(-1000);
+  const eraserY = useSharedValue(-1000);
+  const lasso = useSharedValue<number[]>([]);
+
+  const selActive = useSharedValue(false);
+  const selPage = useSharedValue(-1);
+  const selBox = useSharedValue<number[]>([0, 0, 0, 0]);
+  const selDx = useSharedValue(0);
+  const selDy = useSharedValue(0);
+  const selScale = useSharedValue(1);
+
+  // Keep worklet-visible settings in sync.
+  useEffect(() => {
+    toolSV.set(settings.tool);
+    shapeSV.set(settings.shapeTool);
+    fingerSV.set(settings.fingerDrawing);
+    eraserRadiusSV.set(settings.eraserRadius);
+  }, [settings.tool, settings.shapeTool, settings.fingerDrawing, settings.eraserRadius, toolSV, shapeSV, fingerSV, eraserRadiusSV]);
+  useEffect(() => readOnlySV.set(readOnly), [readOnly, readOnlySV]);
+
+  useEffect(() => {
+    if (settings.tool !== 'lasso') controller.clearSelection();
+    // Leaving the text tool finishes the open text box.
+    if (settings.tool !== 'text' && editingRef.current) {
+      const e = editingRef.current;
+      controller.commitText(e.index, e.original, e.element);
+      editingRef.current = null;
+      setEditing(null);
+    }
+  }, [settings.tool, controller]);
+
+  // ---- Pages and layout -----------------------------------------------------
+  useEffect(() => {
+    controller.setPages(pages);
+    offsets.set(layout.offsets);
+    heights.set(layout.heights);
+    docWidth.set(layout.width);
+    docHeight.set(layout.total);
+  }, [pages, layout, controller, offsets, heights, docWidth, docHeight]);
+
+  // The last measured view size, kept on the JS side (shared value writes are
+  // not readable back on the JS thread until the UI thread has applied them).
+  const viewSize = useRef({ width: 0, height: 0 });
+
+  const applyFit = useCallback(
+    (pageIndex: number, animated: boolean) => {
+      const { width: w, height: h } = viewSize.current;
+      if (!w) return;
+      const s = fitWidthScale(w, layout.width);
+      baseScale.set(s);
+      const nextTx = clampTranslation((w - layout.width * s) / 2, layout.width * s, w, DOC_MARGIN);
+      const nextTy = clampTranslation(DOC_MARGIN - (layout.offsets[pageIndex] ?? 0) * s, layout.total * s, h, DOC_MARGIN);
+      if (animated) {
+        scale.set(withTiming(s, { duration: 220 }));
+        tx.set(withTiming(nextTx, { duration: 220 }));
+        ty.set(withTiming(nextTy, { duration: 220 }));
+      } else {
+        scale.set(s);
+        tx.set(nextTx);
+        ty.set(nextTy);
+      }
+    },
+    [layout, baseScale, scale, tx, ty],
+  );
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    const first = viewSize.current.width === 0;
+    const widthChanged = Math.abs(viewSize.current.width - width) > 1;
+    viewSize.current = { width, height };
+    viewW.set(width);
+    viewH.set(height);
+    setView({ width, height });
+    // Re-fit on first layout and on width changes (rotation, split view).
+    // A height-only change (a toolbar appearing) keeps the reader's zoom.
+    if (first || widthChanged) applyFit(first ? initialPage : current, false);
+  };
+
+  // Visible pages and current page follow the viewport.
+  useAnimatedReaction(
+    () => {
+      const r = visibleRange(offsets.value, heights.value, ty.value, scale.value, viewH.value || 1);
+      const center = (viewH.value / 2 - ty.value) / scale.value;
+      return [r[0], r[1], nearestPage(offsets.value, heights.value, center)];
+    },
+    (next, prev) => {
+      if (!prev || next[0] !== prev[0] || next[1] !== prev[1]) scheduleOnRN(setRange, [next[0]!, next[1]!] as [number, number]);
+      if (!prev || next[2] !== prev[2]) scheduleOnRN(setCurrent, next[2]!);
+    },
+  );
+
+  useEffect(() => {
+    for (let i = range[0]; i <= range[1]; i++) controller.ensureLoaded(i);
+  }, [range, controller, pages]);
+
+  // Raster backgrounds (PDF pages): load visible pages at a resolution that matches the zoom.
+  const [zoomBucket, setZoomBucket] = useState(0);
+  // Read on the JS thread; native modules are not callable inside worklets.
+  const pixelRatio = PixelRatio.get();
+  useAnimatedReaction(
+    () => {
+      const px = layout.width * scale.value * pixelRatio;
+      let b = 0;
+      while (b < RESOLUTION_BUCKETS.length - 1 && px > RESOLUTION_BUCKETS[b]! * 1.1) b++;
+      return b;
+    },
+    (b, prev) => {
+      if (b !== prev) scheduleOnRN(setZoomBucket, b);
+    },
+  );
+  useEffect(() => {
+    if (!loadBackground) return;
+    let cancelled = false;
+    const want = RESOLUTION_BUCKETS[zoomBucket]!;
+    const keep = new Set<string>();
+    for (let i = range[0]; i <= range[1]; i++) {
+      const page = pages[i];
+      if (!page) continue;
+      keep.add(page.key);
+      const have = backgrounds.get(page.key);
+      if (have && have.width >= want) continue;
+      loadBackground(i, want)
+        .then((image) => {
+          if (cancelled || !image) return;
+          setBackgrounds((prev) => {
+            const next = new Map(prev);
+            next.set(page.key, { image, width: want });
+            return next;
+          });
+        })
+        .catch(() => undefined);
+    }
+    // Drop images far from the viewport so large PDFs do not exhaust memory.
+    if ([...backgrounds.keys()].some((k) => !keep.has(k))) {
+      setBackgrounds((prev) => new Map([...prev].filter(([k]) => keep.has(k))));
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, zoomBucket, loadBackground, pages]);
+
+  // ---- Selection mirror -----------------------------------------------------
+  const sel = controller.selection;
+  useEffect(() => {
+    if (sel) {
+      selActive.set(true);
+      selPage.set(sel.pageIndex);
+      selBox.set([sel.bbox.minX, sel.bbox.minY, sel.bbox.maxX, sel.bbox.maxY]);
+    } else {
+      selActive.set(false);
+      selPage.set(-1);
+    }
+    selDx.set(0);
+    selDy.set(0);
+    selScale.set(1);
+  }, [sel, sel?.bbox, selActive, selPage, selBox, selDx, selDy, selScale]);
+
+  // Clear the live stroke only after the committed picture has rendered.
+  const [pendingClear, setPendingClear] = useState(0);
+  useEffect(() => {
+    if (pendingClear) {
+      live.set([]);
+      lasso.set([]);
+    }
+  }, [pendingClear, live, lasso]);
+
+  // A text box being edited is saved if the editor closes or the app goes to
+  // the background before it loses focus, so typed text is never dropped.
+  const editingRef = useRef(editing);
+  useEffect(() => {
+    editingRef.current = editing;
+  }, [editing]);
+  useEffect(() => {
+    const flush = () => {
+      const e = editingRef.current;
+      if (e) controller.commitText(e.index, e.original, e.element);
+      editingRef.current = null;
+    };
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') {
+        flush();
+        setEditing(null);
+      }
+    });
+    return () => {
+      sub.remove();
+      flush();
+    };
+  }, [controller]);
+
+  // ---- JS callbacks from worklets -------------------------------------------
+  const commitInk = useCallback(
+    (index: number, points: number[], asShape: boolean) => {
+      const s = useInkSettings.getState();
+      const tool = asShape || !isInkTool(s.tool) ? 'pen' : s.tool;
+      controller.addStroke(index, points, {
+        tool,
+        color: s.colors[tool],
+        width: s.widths[tool],
+        opacity: TOOL_DEFAULTS[tool].opacity,
+      });
+      setPendingClear((n) => n + 1);
+    },
+    [controller],
+  );
+  const eraseAt = useCallback(
+    (index: number, x0: number, y0: number, x1: number, y1: number) => {
+      const s = useInkSettings.getState();
+      controller.eraseAlong(index, x0, y0, x1, y1, s.eraserRadius, s.tool === 'partialEraser');
+    },
+    [controller],
+  );
+  const eraseEnd = useCallback(() => controller.eraseEnd(), [controller]);
+  const lassoEnd = useCallback(
+    (index: number, poly: number[]) => {
+      controller.selectLasso(index, poly);
+      setPendingClear((n) => n + 1);
+    },
+    [controller],
+  );
+  const transformEnd = useCallback(
+    (dx: number, dy: number, s: number) => controller.transformSelection(dx, dy, s),
+    [controller],
+  );
+  const clearSel = useCallback(() => controller.clearSelection(), [controller]);
+  const textTap = useCallback(
+    (index: number, x: number, y: number) => {
+      // Tapping elsewhere finishes the current text box first.
+      const open = editingRef.current;
+      if (open) {
+        controller.commitText(open.index, open.original, open.element);
+        editingRef.current = null;
+      }
+      const s = useInkSettings.getState();
+      const existing = controller.textAt(index, x, y);
+      if (existing) {
+        setEditing({ index, original: existing, element: existing });
+        return;
+      }
+      const el = controller.newText(index, x, y, { color: s.textColor, fontSize: s.textSize });
+      if (el) setEditing({ index, original: null, element: el });
+    },
+    [controller],
+  );
+
+  // ---- Gestures --------------------------------------------------------------
+  const draw = usePanGesture({
+    manualActivation: true,
+    maxPointers: 1,
+    minDistance: 0,
+    // Decide in onBegin: activation requests made before the gesture has
+    // begun are ignored. Anything that is not a finger (stylus, S Pen eraser
+    // end, mouse) counts as a pen.
+    onBegin: (e) => {
+      'worklet';
+      const t = toolSV.value;
+      const isPen = e.pointerType !== PointerType.TOUCH;
+      const allowed = !readOnlySV.value && t !== 'text' && (isPen || fingerSV.value) && e.numberOfPointers === 1;
+      pointerSV.value = e.pointerType;
+      if (allowed) GestureStateManager.activate(e.handlerTag);
+      else GestureStateManager.fail(e.handlerTag);
+    },
+    onActivate: (e) => {
+      'worklet';
+      const s = scale.value;
+      const docX = (e.x - tx.value) / s;
+      const docY = (e.y - ty.value) / s;
+      const i = pageAtY(offsets.value, heights.value, docY);
+      const t = toolSV.value;
+      if (i < 0) {
+        mode.value = MODE_NONE;
+        if (t === 'lasso' && selActive.value) scheduleOnRN(clearSel);
+        return;
+      }
+      const x = docX;
+      const y = docY - offsets.value[i]!;
+      livePage.value = i;
+      startX.value = x;
+      startY.value = y;
+      lastX.value = x;
+      lastY.value = y;
+      if (t === 'eraser' || t === 'partialEraser') {
+        mode.value = MODE_ERASE;
+        eraserX.value = x;
+        eraserY.value = y;
+        scheduleOnRN(eraseAt, i, x, y, x, y);
+      } else if (t === 'lasso') {
+        const b = selBox.value;
+        const pad = 14 / s;
+        const handle = 26 / s;
+        if (selActive.value && selPage.value === i && Math.abs(x - b[2]!) < handle && Math.abs(y - b[3]!) < handle) {
+          mode.value = MODE_RESIZE;
+        } else if (selActive.value && selPage.value === i && x > b[0]! - pad && x < b[2]! + pad && y > b[1]! - pad && y < b[3]! + pad) {
+          mode.value = MODE_MOVE;
+        } else {
+          if (selActive.value) scheduleOnRN(clearSel);
+          mode.value = MODE_LASSO;
+          lasso.value = [x, y];
+        }
+      } else if (t === 'line' || t === 'rect' || t === 'ellipse') {
+        mode.value = MODE_SHAPE;
+        live.value = shapePoints(t, x, y, x, y);
+      } else {
+        mode.value = MODE_INK;
+        const p = pointerSV.value === PointerType.STYLUS && e.stylusData && e.stylusData.pressure > 0 ? e.stylusData.pressure : DEFAULT_PRESSURE;
+        rawX.value = x;
+        rawY.value = y;
+        rawP.value = p;
+        live.value = [x, y, p];
+      }
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const m = mode.value;
+      if (m === MODE_NONE) return;
+      const s = scale.value;
+      const x = (e.x - tx.value) / s;
+      const y = (e.y - ty.value) / s - offsets.value[livePage.value]!;
+      if (m === MODE_INK) {
+        rawX.value = x;
+        rawY.value = y;
+        rawP.value = pointerSV.value === PointerType.STYLUS && e.stylusData && e.stylusData.pressure > 0 ? e.stylusData.pressure : DEFAULT_PRESSURE;
+        const [sx, sy] = smoothPoint(lastX.value, lastY.value, x, y, 0.28);
+        if (Math.hypot(sx - lastX.value, sy - lastY.value) < 0.5 / Math.max(1, s)) return;
+        lastX.value = sx;
+        lastY.value = sy;
+        const p = pointerSV.value === PointerType.STYLUS && e.stylusData && e.stylusData.pressure > 0 ? e.stylusData.pressure : DEFAULT_PRESSURE;
+        live.modify((arr) => {
+          'worklet';
+          arr.push(sx, sy, p);
+          return arr;
+        });
+      } else if (m === MODE_SHAPE) {
+        live.value = shapePoints(shapeSV.value === 'rect' || toolSV.value === 'rect' ? 'rect' : toolSV.value === 'ellipse' ? 'ellipse' : 'line', startX.value, startY.value, x, y);
+      } else if (m === MODE_ERASE) {
+        eraserX.value = x;
+        eraserY.value = y;
+        if (Math.hypot(x - lastX.value, y - lastY.value) >= eraserRadiusSV.value / 3) {
+          scheduleOnRN(eraseAt, livePage.value, lastX.value, lastY.value, x, y);
+          lastX.value = x;
+          lastY.value = y;
+        }
+      } else if (m === MODE_LASSO) {
+        if (Math.hypot(x - lastX.value, y - lastY.value) < 2) return;
+        lastX.value = x;
+        lastY.value = y;
+        lasso.modify((arr) => {
+          'worklet';
+          arr.push(x, y);
+          return arr;
+        });
+      } else if (m === MODE_MOVE) {
+        selDx.value = x - startX.value;
+        selDy.value = y - startY.value;
+      } else if (m === MODE_RESIZE) {
+        const b = selBox.value;
+        const w0 = Math.max(1, b[2]! - b[0]!);
+        const h0 = Math.max(1, b[3]! - b[1]!);
+        const k = Math.max((x - b[0]!) / w0, (y - b[1]!) / h0);
+        selScale.value = Math.max(0.2, Math.min(6, k));
+      }
+    },
+    onFinalize: () => {
+      'worklet';
+      const m = mode.value;
+      mode.value = MODE_NONE;
+      const i = livePage.value;
+      if (m === MODE_INK && live.value.length >= 3 && Math.hypot(rawX.value - lastX.value, rawY.value - lastY.value) > 0.25) {
+        // Smoothing trails the pen slightly; finish exactly where the pen lifted.
+        live.modify((arr) => {
+          'worklet';
+          arr.push(rawX.value, rawY.value, rawP.value);
+          return arr;
+        });
+      }
+      if (m === MODE_INK || m === MODE_SHAPE) {
+        if (live.value.length >= 3) scheduleOnRN(commitInk, i, live.value.slice(), m === MODE_SHAPE);
+        else live.value = [];
+      } else if (m === MODE_ERASE) {
+        eraserX.value = -1000;
+        scheduleOnRN(eraseEnd);
+      } else if (m === MODE_LASSO) {
+        if (lasso.value.length >= 6) scheduleOnRN(lassoEnd, i, lasso.value.slice());
+        else lasso.value = [];
+      } else if (m === MODE_MOVE || m === MODE_RESIZE) {
+        scheduleOnRN(transformEnd, selDx.value, selDy.value, selScale.value);
+      }
+    },
+  });
+
+  const clampAll = () => {
+    'worklet';
+    tx.value = clampTranslation(tx.value, docWidth.value * scale.value, viewW.value, DOC_MARGIN);
+    ty.value = clampTranslation(ty.value, docHeight.value * scale.value, viewH.value, DOC_MARGIN);
+  };
+
+  const navigate = usePanGesture({
+    manualActivation: true,
+    onBegin: (e) => {
+      'worklet';
+      // While editing, the pen and mouse write; in read-only mode they scroll too.
+      if (!readOnlySV.value && e.pointerType !== PointerType.TOUCH) GestureStateManager.fail(e.handlerTag);
+    },
+    onTouchesMove: (e) => {
+      'worklet';
+      // One finger scrolls unless finger drawing is on; then two are needed.
+      const needed = fingerSV.value && !readOnlySV.value ? 2 : 1;
+      if (e.numberOfTouches >= needed && mode.value === MODE_NONE) GestureStateManager.activate(e.handlerTag);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (mode.value !== MODE_NONE) return;
+      tx.value = clampTranslation(tx.value + e.changeX, docWidth.value * scale.value, viewW.value, DOC_MARGIN);
+      ty.value += e.changeY;
+      const minTy = viewH.value - docHeight.value * scale.value - DOC_MARGIN * 4;
+      ty.value = Math.min(DOC_MARGIN * 4, Math.max(minTy, ty.value));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const contentH = docHeight.value * scale.value;
+      const lo = Math.min(DOC_MARGIN, viewH.value - contentH - DOC_MARGIN);
+      const hi = contentH + DOC_MARGIN * 2 <= viewH.value ? (viewH.value - contentH) / 2 : DOC_MARGIN;
+      ty.value = withDecay({ velocity: e.velocityY, clamp: [Math.min(lo, hi), hi], deceleration: 0.997 });
+    },
+  });
+
+  const pinch = usePinchGesture({
+    onUpdate: (e) => {
+      'worklet';
+      const s0 = scale.value;
+      const s1 = Math.min(baseScale.value * MAX_ZOOM_FACTOR, Math.max(baseScale.value * MIN_ZOOM_FACTOR, s0 * e.scaleChange));
+      const k = s1 / s0;
+      tx.value = e.focalX - (e.focalX - tx.value) * k;
+      ty.value = e.focalY - (e.focalY - ty.value) * k;
+      scale.value = s1;
+    },
+    onDeactivate: () => {
+      'worklet';
+      clampAll();
+    },
+  });
+
+  const tap = useTapGesture({
+    onActivate: (e) => {
+      'worklet';
+      if (readOnlySV.value || toolSV.value !== 'text') return;
+      const s = scale.value;
+      const docY = (e.y - ty.value) / s;
+      const i = pageAtY(offsets.value, heights.value, docY);
+      if (i < 0) return;
+      scheduleOnRN(textTap, i, (e.x - tx.value) / s, docY - offsets.value[i]!);
+    },
+  });
+
+  const gestures = useSimultaneousGestures(draw, navigate, pinch, tap);
+
+  // ---- Derived drawing values ------------------------------------------------
+  const docTransform = useDerivedValue(() => [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }]);
+  const liveTransform = useDerivedValue(() => [{ translateY: offsets.value[livePage.value] ?? 0 }]);
+  const liveInkTool = isInkTool(settings.tool) ? settings.tool : 'pen';
+  const liveWidth = settings.widths[liveInkTool];
+  const livePath = useDerivedValue(() => {
+    const pts = live.value;
+    if (pts.length < 3) return EMPTY_PATH;
+    return inkPath(pts, liveInkTool, liveWidth);
+  });
+  const lassoPath = useDerivedValue(() => (lasso.value.length >= 4 ? polylinePath(lasso.value, true) : EMPTY_PATH));
+  const selTransform = useDerivedValue(() => {
+    const b = selBox.value;
+    return [
+      { translateY: offsets.value[selPage.value] ?? 0 },
+      { translateX: b[0]! + selDx.value },
+      { translateY: b[1]! + selDy.value },
+      { scale: selScale.value },
+      { translateX: -b[0]! },
+      { translateY: -b[1]! },
+    ];
+  });
+  const selRect = useDerivedValue(() => {
+    const b = selBox.value;
+    const s = selScale.value;
+    return Skia.XYWHRect(b[0]! + selDx.value - 6, b[1]! + selDy.value - 6, (b[2]! - b[0]!) * s + 12, (b[3]! - b[1]!) * s + 12);
+  });
+  const handleX = useDerivedValue(() => selBox.value[0]! + selDx.value + (selBox.value[2]! - selBox.value[0]!) * selScale.value + 6);
+  const handleY = useDerivedValue(() => selBox.value[1]! + selDy.value + (selBox.value[3]! - selBox.value[1]!) * selScale.value + 6);
+  const handleR = useDerivedValue(() => 9 / scale.value);
+  const eraserR = useDerivedValue(() => eraserRadiusSV.value);
+  const hairline = useDerivedValue(() => 1.25 / scale.value);
+
+  const liveColor = settings.colors[liveInkTool];
+  const liveOpacity = TOOL_DEFAULTS[liveInkTool].opacity;
+
+  // ---- Imperative handle ----------------------------------------------------
+  useImperativeHandle(
+    ref,
+    () => ({
+      undo: () => controller.undo(),
+      redo: () => controller.redo(),
+      scrollToPage: (index: number, animated = true) => {
+        const target = clampTranslation(DOC_MARGIN - (layout.offsets[index] ?? 0) * scale.get(), layout.total * scale.get(), viewSize.current.height, DOC_MARGIN);
+        ty.set(animated ? withTiming(target, { duration: 260 }) : target);
+      },
+      fitWidth: () => applyFit(current, true),
+      deleteSelection: () => controller.deleteSelection(),
+      recolorSelection: (color: string) => controller.recolorSelection(color),
+      clearSelection: () => controller.clearSelection(),
+      controller,
+    }),
+    [controller, layout, scale, ty, applyFit, current],
+  );
+
+  // Report editor state upward only when something the parent shows changes.
+  const canUndo = controller.history.canUndo;
+  const canRedo = controller.history.canRedo;
+  const hasSelection = !!controller.selection;
+  const inkVersion = controller.getVersion();
+  useEffect(() => {
+    onStateChange?.({ canUndo, canRedo, hasSelection, currentPage: current, inkVersion });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUndo, canRedo, hasSelection, current, inkVersion]);
+
+  // ---- Web: wheel scrolling and ctrl+wheel zoom for the development preview ----
+  const wheelProps =
+    Platform.OS === 'web'
+      ? {
+          onWheel: (ev: { deltaY: number; ctrlKey?: boolean; nativeEvent?: { offsetX?: number; offsetY?: number }; preventDefault?: () => void }) => {
+            ev.preventDefault?.();
+            if (ev.ctrlKey) {
+              const s0 = scale.get();
+              const s1 = Math.min(baseScale.get() * MAX_ZOOM_FACTOR, Math.max(baseScale.get() * MIN_ZOOM_FACTOR, s0 * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)));
+              const fx = viewW.get() / 2;
+              const fy = viewH.get() / 2;
+              tx.set(clampTranslation(fx - (fx - tx.get()) * (s1 / s0), layout.width * s1, viewW.get(), DOC_MARGIN));
+              ty.set(clampTranslation(fy - (fy - ty.get()) * (s1 / s0), layout.total * s1, viewH.get(), DOC_MARGIN));
+              scale.set(s1);
+            } else {
+              ty.set(clampTranslation(ty.get() - ev.deltaY, layout.total * scale.get(), viewH.get(), DOC_MARGIN));
+            }
+          },
+        }
+      : {};
+
+  const visible: number[] = [];
+  for (let i = Math.max(0, range[0]); i <= Math.min(pages.length - 1, range[1]); i++) visible.push(i);
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.chrome }]} onLayout={onLayout} {...(wheelProps as object)}>
+      <GestureDetector gesture={gestures}>
+        <View style={StyleSheet.absoluteFill} collapsable={false}>
+          {view.width > 0 ? (
+            <Canvas style={StyleSheet.absoluteFill}>
+              <Group transform={docTransform}>
+                {visible.map((i) => {
+                  const page = pages[i]!;
+                  const st = controller.state(page.key);
+                  const bg = backgrounds.get(page.key);
+                  return (
+                    <Group key={page.key} transform={[{ translateY: layout.offsets[i]! }]}>
+                      <Rect x={-1} y={-1} width={page.width + 2} height={page.height + 2} color={colors.hairlineStrong} />
+                      {page.background.kind === 'paper' ? (
+                        <Picture picture={paperPicture(page.background.template, page.width, page.height)} />
+                      ) : bg ? (
+                        <SkiaImage image={bg.image} x={0} y={0} width={page.width} height={page.height} fit="fill" />
+                      ) : (
+                        <Rect x={0} y={0} width={page.width} height={page.height} color="#FFFFFF" />
+                      )}
+                      {st?.picture ? <Picture picture={st.picture} /> : null}
+                    </Group>
+                  );
+                })}
+                {sel && controller.state(sel.pageKey)?.selectedPicture ? (
+                  <Group transform={selTransform}>
+                    <Picture picture={controller.state(sel.pageKey)!.selectedPicture!} />
+                  </Group>
+                ) : null}
+                {sel ? (
+                  <Group transform={[{ translateY: layout.offsets[sel.pageIndex] ?? 0 }]}>
+                    <Rect rect={selRect} color={colors.primary} style="stroke" strokeWidth={hairline}>
+                      <DashPathEffect intervals={[6, 5]} />
+                    </Rect>
+                    <Circle cx={handleX} cy={handleY} r={handleR} color={colors.primary} />
+                  </Group>
+                ) : null}
+                <Group transform={liveTransform}>
+                  <Path
+                    path={livePath}
+                    color={liveColor}
+                    opacity={liveOpacity}
+                    blendMode={liveInkTool === 'highlighter' ? 'multiply' : 'srcOver'}
+                  />
+                  <Path path={lassoPath} color={colors.primary} style="stroke" strokeWidth={hairline}>
+                    <DashPathEffect intervals={[5, 5]} />
+                  </Path>
+                  <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(120,130,140,0.18)" />
+                  <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(80,90,100,0.6)" style="stroke" strokeWidth={hairline} />
+                </Group>
+              </Group>
+            </Canvas>
+          ) : null}
+          <TextLayer
+            pages={pages}
+            offsets={layout.offsets}
+            visible={visible}
+            controller={controller}
+            tx={tx}
+            ty={ty}
+            scale={scale}
+            editing={editing}
+            onEditChange={(element) =>
+              setEditing((e) => {
+                const next = e ? { ...e, element } : e;
+                editingRef.current = next;
+                return next;
+              })
+            }
+            onEditEnd={() => {
+              // The ref is cleared by whoever commits first, so a blur that
+              // races a tap elsewhere cannot save the same edit twice.
+              const e = editingRef.current;
+              if (e) controller.commitText(e.index, e.original, e.element);
+              editingRef.current = null;
+              setEditing(null);
+            }}
+          />
+        </View>
+      </GestureDetector>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  root: { flex: 1, overflow: 'hidden' },
+});

@@ -72,7 +72,8 @@ export function strokeOutline(points: readonly number[], opts: OutlineOptions): 
   const capSteps = 8;
   if (n === 1) {
     const out: number[] = [];
-    const r = Math.max(half[0]!, 0.5);
+    // A tap leaves a visible dot, slightly heavier than a stroke of the same pressure.
+    const r = Math.max(half[0]!, opts.width * 0.45, 0.5);
     for (let s = 0; s < capSteps * 2; s++) {
       const a = (s / (capSteps * 2)) * Math.PI * 2;
       out.push(points[0]! + Math.cos(a) * r, points[1]! + Math.sin(a) * r);

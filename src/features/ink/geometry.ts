@@ -77,22 +77,32 @@ export function strokeHitsCircle(stroke: Pick<InkStroke, 'points' | 'bbox' | 'wi
   return false;
 }
 
-/** Inserts points so consecutive points are at most `spacing` apart (pressure interpolated). */
+/**
+ * Inserts points so consecutive points are at most `spacing` apart. Positions
+ * follow a Catmull-Rom spline through the original points, so curves keep
+ * their shape instead of becoming polygons; pressure is interpolated linearly.
+ */
 export function resample(points: readonly number[], spacing: number): number[] {
-  if (points.length <= 3) return points.slice();
+  const n = points.length / 3;
+  if (n <= 1) return points.slice();
+  const px = (i: number) => points[Math.max(0, Math.min(n - 1, i)) * 3]!;
+  const py = (i: number) => points[Math.max(0, Math.min(n - 1, i)) * 3 + 1]!;
   const out: number[] = [points[0]!, points[1]!, points[2]!];
-  for (let i = 3; i < points.length; i += 3) {
-    const ax = points[i - 3]!;
-    const ay = points[i - 2]!;
-    const ap = points[i - 1]!;
-    const bx = points[i]!;
-    const by = points[i + 1]!;
-    const bp = points[i + 2]!;
-    const d = Math.hypot(bx - ax, by - ay);
-    const steps = Math.ceil(d / spacing);
+  for (let i = 1; i < n; i++) {
+    const x0 = px(i - 2), y0 = py(i - 2);
+    const x1 = px(i - 1), y1 = py(i - 1);
+    const x2 = px(i), y2 = py(i);
+    const x3 = px(i + 1), y3 = py(i + 1);
+    const ap = points[(i - 1) * 3 + 2]!;
+    const bp = points[i * 3 + 2]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / spacing));
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
-      out.push(ax + (bx - ax) * t, ay + (by - ay) * t, ap + (bp - ap) * t);
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const cr = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push(cr(x0, x1, x2, x3), cr(y0, y1, y2, y3), ap + (bp - ap) * t);
     }
   }
   return out;
