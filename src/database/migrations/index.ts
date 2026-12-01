@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '../types';
 import { migration001 } from './001_initial';
+import { migration002 } from './002_ink_annotations';
 
 export type Migration = {
   version: number;
@@ -14,6 +15,7 @@ export type Migration = {
  */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'initial schema', sql: migration001 },
+  { version: 2, name: 'ink annotations and document text', sql: migration002 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

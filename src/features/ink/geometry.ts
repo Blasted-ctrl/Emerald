@@ -1,0 +1,216 @@
+/**
+ * Pure geometry for ink. Functions marked 'worklet' also run on the UI thread
+ * inside gesture handlers; they only use plain numbers and arrays.
+ * Point arrays are flat [x, y, pressure, x, y, pressure, ...].
+ */
+import type { BBox, InkStroke } from './types';
+
+export function computeBBox(points: readonly number[]): BBox {
+  'worklet';
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i]!;
+    const y = points[i + 1]!;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  if (minX === Infinity) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  return { minX, minY, maxX, maxY };
+}
+
+export function unionBBox(boxes: readonly BBox[]): BBox | null {
+  if (!boxes.length) return null;
+  let { minX, minY, maxX, maxY } = boxes[0]!;
+  for (const b of boxes) {
+    minX = Math.min(minX, b.minX);
+    minY = Math.min(minY, b.minY);
+    maxX = Math.max(maxX, b.maxX);
+    maxY = Math.max(maxY, b.maxY);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+export function bboxIntersects(a: BBox, b: BBox, pad = 0): boolean {
+  return a.minX - pad <= b.maxX && a.maxX + pad >= b.minX && a.minY - pad <= b.maxY && a.maxY + pad >= b.minY;
+}
+
+/** Squared distance from point (px,py) to segment (ax,ay)-(bx,by). */
+export function distSqToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  'worklet';
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = dx * dx + dy * dy;
+  let t = len > 0 ? ((px - ax) * dx + (py - ay) * dy) / len : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx - px;
+  const cy = ay + t * dy - py;
+  return cx * cx + cy * cy;
+}
+
+/** True when a circle of radius r at (x,y) touches the stroke's centreline (padded by half its width). */
+export function strokeHitsCircle(stroke: Pick<InkStroke, 'points' | 'bbox' | 'width'>, x: number, y: number, r: number): boolean {
+  const reach = r + stroke.width / 2;
+  const b = stroke.bbox;
+  if (x < b.minX - reach || x > b.maxX + reach || y < b.minY - reach || y > b.maxY + reach) return false;
+  const pts = stroke.points;
+  const reachSq = reach * reach;
+  if (pts.length === 3) {
+    const dx = pts[0]! - x;
+    const dy = pts[1]! - y;
+    return dx * dx + dy * dy <= reachSq;
+  }
+  for (let i = 3; i < pts.length; i += 3) {
+    if (distSqToSegment(x, y, pts[i - 3]!, pts[i - 2]!, pts[i]!, pts[i + 1]!) <= reachSq) return true;
+  }
+  return false;
+}
+
+/** Inserts points so consecutive points are at most `spacing` apart (pressure interpolated). */
+export function resample(points: readonly number[], spacing: number): number[] {
+  if (points.length <= 3) return points.slice();
+  const out: number[] = [points[0]!, points[1]!, points[2]!];
+  for (let i = 3; i < points.length; i += 3) {
+    const ax = points[i - 3]!;
+    const ay = points[i - 2]!;
+    const ap = points[i - 1]!;
+    const bx = points[i]!;
+    const by = points[i + 1]!;
+    const bp = points[i + 2]!;
+    const d = Math.hypot(bx - ax, by - ay);
+    const steps = Math.ceil(d / spacing);
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      out.push(ax + (bx - ax) * t, ay + (by - ay) * t, ap + (bp - ap) * t);
+    }
+  }
+  return out;
+}
+
+/**
+ * Partial eraser: removes the parts of the stroke within `r` of (x,y) and
+ * returns the surviving pieces (each a flat point array with ≥ 2 points).
+ * Returns null when the eraser does not touch the stroke.
+ */
+export function eraseFromStroke(
+  stroke: Pick<InkStroke, 'points' | 'bbox' | 'width'>,
+  x: number,
+  y: number,
+  r: number,
+): number[][] | null {
+  if (!strokeHitsCircle(stroke, x, y, r)) return null;
+  const dense = resample(stroke.points, Math.max(0.5, r / 3));
+  const reach = r + stroke.width / 2;
+  const reachSq = reach * reach;
+  const pieces: number[][] = [];
+  let current: number[] = [];
+  for (let i = 0; i < dense.length; i += 3) {
+    const dx = dense[i]! - x;
+    const dy = dense[i + 1]! - y;
+    if (dx * dx + dy * dy <= reachSq) {
+      if (current.length >= 6) pieces.push(current);
+      current = [];
+    } else {
+      current.push(dense[i]!, dense[i + 1]!, dense[i + 2]!);
+    }
+  }
+  if (current.length >= 6) pieces.push(current);
+  return pieces;
+}
+
+/** Ray-casting point-in-polygon. `poly` is flat [x, y, x, y, ...]. */
+export function pointInPolygon(x: number, y: number, poly: readonly number[]): boolean {
+  let inside = false;
+  const n = poly.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[i * 2]!;
+    const yi = poly[i * 2 + 1]!;
+    const xj = poly[j * 2]!;
+    const yj = poly[j * 2 + 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** A stroke is lasso-selected when at least `threshold` of its points lie inside. */
+export function strokeInLasso(stroke: Pick<InkStroke, 'points'>, poly: readonly number[], threshold = 0.6): boolean {
+  if (poly.length < 6) return false;
+  const pts = stroke.points;
+  const n = pts.length / 3;
+  const step = Math.max(1, Math.floor(n / 40));
+  let inside = 0;
+  let total = 0;
+  for (let i = 0; i < n; i += step) {
+    total++;
+    if (pointInPolygon(pts[i * 3]!, pts[i * 3 + 1]!, poly)) inside++;
+  }
+  return total > 0 && inside / total >= threshold;
+}
+
+/** Applies x' = ox + (x - ox) * s + dx (same for y); pressure untouched. */
+export function transformPoints(
+  points: readonly number[],
+  t: { dx: number; dy: number; scale: number; originX: number; originY: number },
+): number[] {
+  const out = new Array<number>(points.length);
+  for (let i = 0; i < points.length; i += 3) {
+    out[i] = t.originX + (points[i]! - t.originX) * t.scale + t.dx;
+    out[i + 1] = t.originY + (points[i + 1]! - t.originY) * t.scale + t.dy;
+    out[i + 2] = points[i + 2]!;
+  }
+  return out;
+}
+
+/** Shape tools produce ordinary strokes so erasers and lasso treat them like ink. */
+export function shapePoints(
+  shape: 'line' | 'rect' | 'ellipse',
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  pressure = 0.6,
+): number[] {
+  'worklet';
+  if (shape === 'line') return [x0, y0, pressure, x1, y1, pressure];
+  if (shape === 'rect') {
+    return [x0, y0, pressure, x1, y0, pressure, x1, y1, pressure, x0, y1, pressure, x0, y0, pressure];
+  }
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const rx = Math.abs(x1 - x0) / 2;
+  const ry = Math.abs(y1 - y0) / 2;
+  const out: number[] = [];
+  const steps = 64;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    out.push(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, pressure);
+  }
+  return out;
+}
+
+/** Straightens an almost-straight freehand line to its endpoints (hold-to-straighten). */
+export function isNearlyStraight(points: readonly number[], tolerance = 6): boolean {
+  const n = points.length / 3;
+  if (n < 3) return true;
+  const ax = points[0]!;
+  const ay = points[1]!;
+  const bx = points[(n - 1) * 3]!;
+  const by = points[(n - 1) * 3 + 1]!;
+  if (Math.hypot(bx - ax, by - ay) < 20) return false;
+  const tolSq = tolerance * tolerance;
+  for (let i = 1; i < n - 1; i++) {
+    if (distSqToSegment(points[i * 3]!, points[i * 3 + 1]!, ax, ay, bx, by) > tolSq) return false;
+  }
+  return true;
+}
