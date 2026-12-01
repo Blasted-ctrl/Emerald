@@ -3,14 +3,12 @@ import {
   Archive,
   ArchiveX,
   CalendarClock,
-  ClipboardCheck,
   FileText,
   FileUp,
   ListTodo,
   NotebookPen,
   Pencil,
   Plus,
-  Sparkles,
   X,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -41,6 +39,9 @@ import { notebooksRepo } from '@/database/repositories/notebooks';
 import { AssignmentRow } from '@/features/assignments/AssignmentRow';
 import { DocumentList, useImportPdfs } from '@/features/documents/DocumentsScreen';
 import { NotebookGrid } from '@/features/notebooks/NotebooksScreen';
+import { CourseDecks } from '@/features/flashcards/CourseDecks';
+import { CoursePractice } from '@/features/practice/CoursePractice';
+import { CourseTutor } from '@/features/tutor/CourseTutor';
 import { pdfSupported } from '@/services/documents';
 import { ExamRow } from '@/features/exams/ExamRow';
 import { useLayout } from '@/hooks/useLayout';
@@ -160,11 +161,12 @@ export function CourseWorkspaceScreen() {
       {tab === 'notes' ? <CourseNotebooks courseId={course.id} /> : null}
       {tab === 'documents' ? <CourseDocuments courseId={course.id} /> : null}
       {tab === 'practice' ? (
-        <LaterPhase icon={ClipboardCheck} phase={4} title="Practice exams and flashcards" count={data.counts.practiceExams + data.counts.decks} noun="item" />
+        <View style={{ gap: space[6] }}>
+          <CourseDecks courseId={course.id} />
+          <CoursePractice courseId={course.id} />
+        </View>
       ) : null}
-      {tab === 'tutor' ? (
-        <LaterPhase icon={Sparkles} phase={3} title="Course tutor conversations" count={data.counts.conversations} noun="conversation" />
-      ) : null}
+      {tab === 'tutor' ? <CourseTutor courseId={course.id} /> : null}
     </Screen>
   );
 }
@@ -464,30 +466,6 @@ function CourseDocuments({ courseId }: { courseId: string }) {
         </Card>
       ) : null}
     </View>
-  );
-}
-
-function LaterPhase({
-  icon,
-  phase,
-  title,
-  count,
-  noun,
-}: {
-  icon: typeof NotebookPen;
-  phase: number;
-  title: string;
-  count: number;
-  noun: string;
-}) {
-  return (
-    <Card>
-      <EmptyState
-        icon={icon}
-        title={title}
-        body={`Arrives in Phase ${phase}. ${count === 0 ? `No ${noun}s stored for this course yet.` : `${count} ${noun}${count === 1 ? '' : 's'} already linked to this course.`}`}
-      />
-    </Card>
   );
 }
 
