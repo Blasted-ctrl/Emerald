@@ -227,7 +227,7 @@ function Stats({ data, goalMinutes }: { data: DashboardData; goalMinutes: number
           {data.cardsDue}
         </Text>
         <Text variant="caption" tone="secondary">
-          {data.cardsDue ? 'Ready for review' : 'Decks arrive in Phase 4'}
+          {data.cardsDue ? 'Ready for review' : 'Nothing due'}
         </Text>
       </Card>
     </View>
