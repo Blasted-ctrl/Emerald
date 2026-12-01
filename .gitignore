@@ -53,3 +53,7 @@ credentials.json
 # generated native folders
 /ios
 /android
+# build output of local native modules
+modules/*/android/build/
+modules/*/android/.cxx/
+modules/*/ios/build/

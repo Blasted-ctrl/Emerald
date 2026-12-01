@@ -70,6 +70,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         color: '#10B981',
       },
     ],
+    './plugins/with-windows-cmake-paths',
   ],
   extra: {
     // Public, non-secret: where the Emerald AI backend lives. The OpenAI key
