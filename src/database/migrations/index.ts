@@ -1,0 +1,46 @@
+import type { SqlDatabase } from '../types';
+import { migration001 } from './001_initial';
+
+export type Migration = {
+  version: number;
+  name: string;
+  sql: string;
+};
+
+/**
+ * Ordered, append-only list. Never edit a shipped migration: add a new one.
+ * Each migration runs inside a transaction together with the `user_version`
+ * bump, so a failure leaves the database at the previous version.
+ */
+export const MIGRATIONS: readonly Migration[] = [
+  { version: 1, name: 'initial schema', sql: migration001 },
+];
+
+export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
+
+export async function getSchemaVersion(db: SqlDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  return row?.user_version ?? 0;
+}
+
+export async function migrate(
+  db: SqlDatabase,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<{ from: number; to: number }> {
+  const from = await getSchemaVersion(db);
+  if (from > LATEST_SCHEMA_VERSION) {
+    throw new Error(
+      `Database schema v${from} is newer than this build supports (v${LATEST_SCHEMA_VERSION}). Update Emerald instead of downgrading.`,
+    );
+  }
+  let current = from;
+  for (const m of migrations) {
+    if (m.version <= current) continue;
+    await db.transaction(async () => {
+      await db.execAsync(m.sql);
+      await db.execAsync(`PRAGMA user_version = ${m.version}`);
+    });
+    current = m.version;
+  }
+  return { from, to: current };
+}

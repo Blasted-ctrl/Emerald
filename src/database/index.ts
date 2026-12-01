@@ -1,0 +1,10 @@
+export { db, openDatabase, closeDatabase, DATABASE_NAME } from './client';
+export type { SqlDatabase, SqlValue } from './types';
+export { coursesRepo } from './repositories/courses';
+export { assignmentsRepo } from './repositories/assignments';
+export { examsRepo } from './repositories/exams';
+export { studySessionsRepo } from './repositories/studySessions';
+export { settingsRepo } from './repositories/settings';
+export { semestersRepo } from './repositories/semesters';
+export { libraryRepo } from './repositories/library';
+export { searchAll } from './repositories/search';
