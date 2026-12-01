@@ -30,7 +30,11 @@ export type InkSettings = {
   defaultPaper: PaperTemplate;
   textColor: string;
   textSize: number;
+  /** What holding the S Pen side button does while writing. */
+  penButton: PenButtonAction;
 };
+
+export type PenButtonAction = 'eraser' | 'partialEraser' | 'off';
 
 const DEFAULTS: InkSettings = {
   tool: 'pen',
@@ -50,6 +54,7 @@ const DEFAULTS: InkSettings = {
   defaultPaper: 'lined',
   textColor: TOOL_DEFAULTS.pen.color,
   textSize: 22,
+  penButton: 'eraser',
 };
 
 const KEY = 'ink.settings';
@@ -82,6 +87,7 @@ function snapshot(s: Store): InkSettings {
     defaultPaper: s.defaultPaper,
     textColor: s.textColor,
     textSize: s.textSize,
+    penButton: s.penButton,
   };
 }
 

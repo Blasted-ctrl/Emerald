@@ -43,6 +43,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { isInkTool, useInkSettings } from '@/stores/inkSettingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { EmeraldStylus } from '../../../../modules/emerald-stylus';
+
 import { shapePoints } from '../geometry';
 import { smoothPoint } from '../outline';
 import { inkPath, paperPicture, polylinePath } from '../skia';
@@ -162,6 +164,12 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
   const rawP = useSharedValue(DEFAULT_PRESSURE);
   const eraserX = useSharedValue(-1000);
   const eraserY = useSharedValue(-1000);
+  const eraserScale = useSharedValue(1);
+  const eraserOpacity = useSharedValue(0);
+  const erasePartial = useSharedValue(false);
+  // S Pen side button: held state from the native listener, and what it does.
+  const penButtonSV = useSharedValue(false);
+  const penButtonActionSV = useSharedValue<string>(settings.penButton);
   const lasso = useSharedValue<number[]>([]);
 
   const selActive = useSharedValue(false);
@@ -179,6 +187,15 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
     eraserRadiusSV.set(settings.eraserRadius);
   }, [settings.tool, settings.shapeTool, settings.fingerDrawing, settings.eraserRadius, toolSV, shapeSV, fingerSV, eraserRadiusSV]);
   useEffect(() => readOnlySV.set(readOnly), [readOnly, readOnlySV]);
+  useEffect(() => penButtonActionSV.set(settings.penButton), [settings.penButton, penButtonActionSV]);
+
+  useEffect(() => {
+    if (!EmeraldStylus) return;
+    EmeraldStylus.enable().catch(() => undefined);
+    penButtonSV.set(EmeraldStylus.isPressed());
+    const sub = EmeraldStylus.addListener('onButtonChange', (e) => penButtonSV.set(e.pressed));
+    return () => sub.remove();
+  }, [penButtonSV]);
 
   useEffect(() => {
     if (settings.tool !== 'lasso') controller.clearSelection();
@@ -367,9 +384,8 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
     [controller],
   );
   const eraseAt = useCallback(
-    (index: number, x0: number, y0: number, x1: number, y1: number) => {
-      const s = useInkSettings.getState();
-      controller.eraseAlong(index, x0, y0, x1, y1, s.eraserRadius, s.tool === 'partialEraser');
+    (index: number, x0: number, y0: number, x1: number, y1: number, partial: boolean) => {
+      controller.eraseAlong(index, x0, y0, x1, y1, useInkSettings.getState().eraserRadius, partial);
     },
     [controller],
   );
@@ -407,6 +423,26 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
   );
 
   // ---- Gestures --------------------------------------------------------------
+  /** True while the S Pen side button is held and set to erase. */
+  const buttonErases = () => {
+    'worklet';
+    return penButtonSV.value && pointerSV.value !== PointerType.TOUCH && penButtonActionSV.value !== 'off';
+  };
+  const beginErase = (page: number, x: number, y: number, fromX: number, fromY: number, partial: boolean) => {
+    'worklet';
+    mode.value = MODE_ERASE;
+    erasePartial.value = partial;
+    eraserX.value = x;
+    eraserY.value = y;
+    // The eraser circle pops in under the pen.
+    eraserOpacity.value = withTiming(1, { duration: 90 });
+    eraserScale.value = 0.6;
+    eraserScale.value = withTiming(1, { duration: 160 });
+    lastX.value = x;
+    lastY.value = y;
+    scheduleOnRN(eraseAt, page, fromX, fromY, x, y, partial);
+  };
+
   const draw = usePanGesture({
     manualActivation: true,
     maxPointers: 1,
@@ -418,8 +454,8 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
       'worklet';
       const t = toolSV.value;
       const isPen = e.pointerType !== PointerType.TOUCH;
-      const allowed = !readOnlySV.value && t !== 'text' && (isPen || fingerSV.value) && e.numberOfPointers === 1;
       pointerSV.value = e.pointerType;
+      const allowed = !readOnlySV.value && (t !== 'text' || buttonErases()) && (isPen || fingerSV.value) && e.numberOfPointers === 1;
       if (allowed) GestureStateManager.activate(e.handlerTag);
       else GestureStateManager.fail(e.handlerTag);
     },
@@ -442,11 +478,10 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
       startY.value = y;
       lastX.value = x;
       lastY.value = y;
-      if (t === 'eraser' || t === 'partialEraser') {
-        mode.value = MODE_ERASE;
-        eraserX.value = x;
-        eraserY.value = y;
-        scheduleOnRN(eraseAt, i, x, y, x, y);
+      if (buttonErases()) {
+        beginErase(i, x, y, x, y, penButtonActionSV.value === 'partialEraser');
+      } else if (t === 'eraser' || t === 'partialEraser') {
+        beginErase(i, x, y, x, y, t === 'partialEraser');
       } else if (t === 'lasso') {
         const b = selBox.value;
         const pad = 14 / s;
@@ -479,6 +514,20 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
       const s = scale.value;
       const x = (e.x - tx.value) / s;
       const y = (e.y - ty.value) / s - offsets.value[livePage.value]!;
+      if ((m === MODE_INK || m === MODE_SHAPE || m === MODE_LASSO) && buttonErases()) {
+        // The side-button state can arrive a few milliseconds after the pen
+        // touches down, or the button is pressed mid-stroke. A stroke that has
+        // only just started is discarded and erased over; a longer one is kept.
+        const young = m !== MODE_INK || live.value.length <= 36;
+        if (m === MODE_INK && !young) {
+          scheduleOnRN(commitInk, livePage.value, live.value.slice(), false);
+        } else {
+          live.value = [];
+          lasso.value = [];
+        }
+        beginErase(livePage.value, x, y, young ? startX.value : x, young ? startY.value : y, penButtonActionSV.value === 'partialEraser');
+        return;
+      }
       if (m === MODE_INK) {
         rawX.value = x;
         rawY.value = y;
@@ -499,7 +548,7 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
         eraserX.value = x;
         eraserY.value = y;
         if (Math.hypot(x - lastX.value, y - lastY.value) >= eraserRadiusSV.value / 3) {
-          scheduleOnRN(eraseAt, livePage.value, lastX.value, lastY.value, x, y);
+          scheduleOnRN(eraseAt, livePage.value, lastX.value, lastY.value, x, y, erasePartial.value);
           lastX.value = x;
           lastY.value = y;
         }
@@ -540,7 +589,12 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
         if (live.value.length >= 3) scheduleOnRN(commitInk, i, live.value.slice(), m === MODE_SHAPE);
         else live.value = [];
       } else if (m === MODE_ERASE) {
-        eraserX.value = -1000;
+        // Erase the last stretch the throttle skipped, then let the circle fade.
+        if (eraserX.value !== lastX.value || eraserY.value !== lastY.value) {
+          scheduleOnRN(eraseAt, i, lastX.value, lastY.value, eraserX.value, eraserY.value, erasePartial.value);
+        }
+        eraserOpacity.value = withTiming(0, { duration: 200 });
+        eraserScale.value = withTiming(1.15, { duration: 200 });
         scheduleOnRN(eraseEnd);
       } else if (m === MODE_LASSO) {
         if (lasso.value.length >= 6) scheduleOnRN(lassoEnd, i, lasso.value.slice());
@@ -647,7 +701,7 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
   const handleX = useDerivedValue(() => selBox.value[0]! + selDx.value + (selBox.value[2]! - selBox.value[0]!) * selScale.value + 6);
   const handleY = useDerivedValue(() => selBox.value[1]! + selDy.value + (selBox.value[3]! - selBox.value[1]!) * selScale.value + 6);
   const handleR = useDerivedValue(() => 9 / scale.value);
-  const eraserR = useDerivedValue(() => eraserRadiusSV.value);
+  const eraserR = useDerivedValue(() => eraserRadiusSV.value * eraserScale.value);
   const hairline = useDerivedValue(() => 1.25 / scale.value);
 
   const liveColor = settings.colors[liveInkTool];
@@ -754,8 +808,10 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
                   <Path path={lassoPath} color={colors.primary} style="stroke" strokeWidth={hairline}>
                     <DashPathEffect intervals={[5, 5]} />
                   </Path>
-                  <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(120,130,140,0.18)" />
-                  <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(80,90,100,0.6)" style="stroke" strokeWidth={hairline} />
+                  <Group opacity={eraserOpacity}>
+                    <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(120,130,140,0.18)" />
+                    <Circle cx={eraserX} cy={eraserY} r={eraserR} color="rgba(80,90,100,0.6)" style="stroke" strokeWidth={hairline} />
+                  </Group>
                 </Group>
               </Group>
             </Canvas>
