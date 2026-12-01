@@ -1,0 +1,79 @@
+{
+  "name": "emerald",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
+  "private": true,
+  "scripts": {
+    "start": "expo start --dev-client",
+    "start:go": "expo start --go",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint",
+    "test": "jest",
+    "test:watch": "jest --watchAll",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "server": "npm --prefix server run dev",
+    "build:apk:preview": "eas build --platform android --profile preview",
+    "build:apk:production": "eas build --platform android --profile production",
+    "build:dev": "eas build --platform android --profile development"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/tests/**/*.test.ts",
+      "<rootDir>/tests/**/*.test.tsx"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@shopify/.*|lucide-react-native|zustand)"
+    ]
+  },
+  "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo/metro-runtime": "~58.0.17",
+    "@shopify/flash-list": "~2.3.2",
+    "@shopify/react-native-skia": "2.14.0",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.22",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.15",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.10",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.18",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "lucide-react-native": "^1.84.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "30.0.0",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-config-prettier": "^10.1.9",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  }
+}
