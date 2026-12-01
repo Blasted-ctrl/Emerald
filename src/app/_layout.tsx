@@ -18,6 +18,7 @@ import { openDatabase } from '@/database/client';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { configureNotifications } from '@/services/notifications';
 import { useFocusStore } from '@/stores/focusStore';
+import { useInkSettings } from '@/stores/inkSettingsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -31,6 +32,7 @@ async function bootApp(): Promise<BootState> {
   try {
     await openDatabase();
     await useSettingsStore.getState().load();
+    await useInkSettings.getState().load();
     await useFocusStore.getState().restore();
     configureNotifications().catch(() => undefined);
     return { status: 'ready' };
@@ -112,8 +114,13 @@ function AppStack() {
         <Stack.Screen name="assignment-form" options={modal} />
         <Stack.Screen name="exam-form" options={modal} />
         <Stack.Screen name="session-form" options={modal} />
+        <Stack.Screen name="notebook-form" options={modal} />
+        <Stack.Screen name="document-form" options={modal} />
         <Stack.Screen name="search" options={modal} />
         <Stack.Screen name="more" options={modal} />
+        <Stack.Screen name="notebook/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
+        <Stack.Screen name="document/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
+        <Stack.Screen name="split" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.chrome } }} />
       </Stack>
     </>
   );

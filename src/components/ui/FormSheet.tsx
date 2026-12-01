@@ -24,8 +24,11 @@ import { Text } from './Text';
 export type FormSheetProps = {
   title: string;
   saveLabel?: string;
-  /** Return normally to close the sheet; throw to keep it open and show the error. */
-  onSave: () => Promise<void> | void;
+  /**
+   * Return normally to close the sheet; throw to keep it open and show the
+   * error. Return a route to replace the sheet with that screen instead.
+   */
+  onSave: () => Promise<void | string> | void | string;
   canSave?: boolean;
   /** When true, closing asks before discarding edits. */
   dirty?: boolean;
@@ -81,10 +84,10 @@ export function FormSheet({
     if (saving || !canSave) return;
     setSaving(true);
     try {
-      await onSave();
+      const next = await onSave();
       setAllowLeave(true);
       // Let the prevention flag flush before navigating away.
-      requestAnimationFrame(() => closeModal(router));
+      requestAnimationFrame(() => (typeof next === 'string' ? router.replace(next as never) : closeModal(router)));
     } catch (e) {
       showError(e);
       setSaving(false);

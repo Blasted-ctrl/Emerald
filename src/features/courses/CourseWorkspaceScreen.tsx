@@ -5,6 +5,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   FileText,
+  FileUp,
   ListTodo,
   NotebookPen,
   Pencil,
@@ -35,7 +36,12 @@ import { examsRepo } from '@/database/repositories/exams';
 import { libraryRepo } from '@/database/repositories/library';
 import { semestersRepo } from '@/database/repositories/semesters';
 import { studySessionsRepo } from '@/database/repositories/studySessions';
+import { documentsRepo } from '@/database/repositories/documents';
+import { notebooksRepo } from '@/database/repositories/notebooks';
 import { AssignmentRow } from '@/features/assignments/AssignmentRow';
+import { DocumentList, useImportPdfs } from '@/features/documents/DocumentsScreen';
+import { NotebookGrid } from '@/features/notebooks/NotebooksScreen';
+import { pdfSupported } from '@/services/documents';
 import { ExamRow } from '@/features/exams/ExamRow';
 import { useLayout } from '@/hooks/useLayout';
 import { useNow } from '@/hooks/useNow';
@@ -151,12 +157,8 @@ export function CourseWorkspaceScreen() {
       ) : null}
       {tab === 'overview' ? <OverviewTab data={data} onShowTasks={() => setTab('tasks')} /> : null}
       {tab === 'tasks' ? <TasksTab data={data} /> : null}
-      {tab === 'notes' ? (
-        <LaterPhase icon={NotebookPen} phase={2} title="Notebooks for this course" count={data.counts.notebooks} noun="notebook" />
-      ) : null}
-      {tab === 'documents' ? (
-        <LaterPhase icon={FileText} phase={2} title="Lecture documents" count={data.counts.documents} noun="document" />
-      ) : null}
+      {tab === 'notes' ? <CourseNotebooks courseId={course.id} /> : null}
+      {tab === 'documents' ? <CourseDocuments courseId={course.id} /> : null}
       {tab === 'practice' ? (
         <LaterPhase icon={ClipboardCheck} phase={4} title="Practice exams and flashcards" count={data.counts.practiceExams + data.counts.decks} noun="item" />
       ) : null}
@@ -421,6 +423,46 @@ function TasksTab({ data }: { data: WorkspaceData }) {
           <EmptyState compact icon={CalendarClock} title="No exams scheduled" />
         )}
       </Card>
+    </View>
+  );
+}
+
+function CourseNotebooks({ courseId }: { courseId: string }) {
+  const router = useRouter();
+  const { data } = useQuery(() => notebooksRepo.list(db(), { courseId }), ['notebooks'], [courseId]);
+  return (
+    <View style={{ gap: space[4] }}>
+      <View style={{ flexDirection: 'row' }}>
+        <Button label="New notebook" icon={Plus} variant="primary" onPress={() => router.push({ pathname: '/notebook-form', params: { courseId } })} />
+      </View>
+      {data?.length ? (
+        <NotebookGrid notebooks={data} />
+      ) : data ? (
+        <Card>
+          <EmptyState icon={NotebookPen} title="No notebooks for this course" body="Notebooks you create here are filed under this course." />
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+function CourseDocuments({ courseId }: { courseId: string }) {
+  const { data } = useQuery(() => documentsRepo.list(db(), { courseId }), ['documents'], [courseId]);
+  const { importing, run } = useImportPdfs(courseId);
+  return (
+    <View style={{ gap: space[4] }}>
+      {pdfSupported ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button label="Import PDF" icon={FileUp} variant="primary" loading={importing} onPress={run} />
+        </View>
+      ) : null}
+      {data?.length ? (
+        <DocumentList documents={data} />
+      ) : data ? (
+        <Card>
+          <EmptyState icon={FileText} title="No documents for this course" body="Lecture slides and readings you import here are filed under this course." />
+        </Card>
+      ) : null}
     </View>
   );
 }

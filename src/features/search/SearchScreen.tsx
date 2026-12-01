@@ -78,10 +78,10 @@ export function SearchScreen() {
           router.push({ pathname: '/exam-form', params: { id: r.id } });
           break;
         case 'notebook':
-          router.navigate('/notebooks');
+          router.push(`/notebook/${r.id}`);
           break;
         case 'document':
-          router.navigate('/documents');
+          router.push(`/document/${r.id}`);
           break;
         case 'flashcard':
           router.navigate('/flashcards');

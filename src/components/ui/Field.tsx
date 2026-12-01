@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space[3],
+    paddingHorizontal: space[2],
   },
   group: { gap: space[4] },
 });

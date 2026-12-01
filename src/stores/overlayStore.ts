@@ -55,7 +55,14 @@ export function showToast(toast: Omit<Toast, 'id'>): void {
   useOverlayStore.setState({ toast: { ...toast, id: ++toastSeq } });
 }
 
+/** Native module errors read "Call to function 'X' has been rejected. → Caused by: <reason>"; keep the reason. */
+export function readableError(error: unknown, fallback = 'Something went wrong'): string {
+  const raw = error instanceof Error && error.message ? error.message : typeof error === 'string' ? error : '';
+  if (!raw) return fallback;
+  const cause = raw.split('Caused by:').pop()?.trim();
+  return cause || raw;
+}
+
 export function showError(error: unknown, fallback = 'Something went wrong'): void {
-  const message = error instanceof Error && error.message ? error.message : fallback;
-  showToast({ message, tone: 'danger' });
+  showToast({ message: readableError(error, fallback), tone: 'danger' });
 }

@@ -3,7 +3,21 @@ import { Trash } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Divider, IconButton, Screen, SectionHeader, SegmentedControl, Text, TextField } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Divider,
+  IconButton,
+  PressableScale,
+  Screen,
+  SectionHeader,
+  SegmentedControl,
+  Text,
+  TextField,
+} from '@/components/ui';
+import { INK_COLORS, PAPER_TEMPLATES, WIDTH_PRESETS } from '@/features/ink/types';
+import { useInkSettings } from '@/stores/inkSettingsStore';
+import { useTheme } from '@/theme/ThemeProvider';
 import { db } from '@/database/client';
 import { LATEST_SCHEMA_VERSION, getSchemaVersion } from '@/database/migrations';
 import { libraryRepo } from '@/database/repositories/library';
@@ -13,7 +27,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { mutate } from '@/stores/dataStore';
 import { confirm, showError } from '@/stores/overlayStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import type { ThemePreference } from '@/types/models';
 import { formatDuration } from '@/utils/date';
 
@@ -28,6 +42,7 @@ export function SettingsScreen() {
           <GoalsSection />
         </View>
         <View style={[styles.col, { gap: space[6] }]}>
+          <InkSection />
           <SemestersSection />
           <DataSection />
           <AboutSection />
@@ -168,6 +183,88 @@ function GoalsSection() {
   );
 }
 
+function InkSection() {
+  const { colors } = useTheme();
+  const ink = useInkSettings();
+  return (
+    <Card>
+      <SectionHeader title="Notebooks and pen" />
+      <View style={{ gap: space[2] }}>
+        <Text variant="label" tone="secondary">
+          Paper for new notebooks
+        </Text>
+        <View style={styles.chips}>
+          {PAPER_TEMPLATES.map((p) => (
+            <PressableScale
+              key={p.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: ink.defaultPaper === p.id }}
+              accessibilityLabel={p.label}
+              onPress={() => ink.set({ defaultPaper: p.id })}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: ink.defaultPaper === p.id ? colors.accentSoft : colors.raised,
+                  borderColor: ink.defaultPaper === p.id ? colors.accent : colors.hairline,
+                },
+              ]}
+            >
+              <Text variant="label" tone={ink.defaultPaper === p.id ? 'accent' : 'secondary'}>
+                {p.label}
+              </Text>
+            </PressableScale>
+          ))}
+        </View>
+      </View>
+      <Divider />
+      <Row label="Pen colour">
+        <View style={styles.chips}>
+          {INK_COLORS.map((c) => (
+            <PressableScale
+              key={c.id}
+              accessibilityRole="radio"
+              accessibilityLabel={c.label}
+              accessibilityState={{ selected: ink.colors.pen === c.value }}
+              onPress={() => ink.setColor('pen', c.value)}
+              hitSlop={4}
+              style={[styles.swatchRing, { borderColor: ink.colors.pen === c.value ? colors.text : 'transparent' }]}
+            >
+              <View style={[styles.swatch, { backgroundColor: c.value }]} />
+            </PressableScale>
+          ))}
+        </View>
+      </Row>
+      <Row label="Pen width">
+        <View style={{ width: 300 }}>
+          <SegmentedControl<number>
+            accessibilityLabel="Pen width"
+            value={WIDTH_PRESETS.pen.reduce((best, w) => (Math.abs(w - ink.widths.pen) < Math.abs(best - ink.widths.pen) ? w : best))}
+            onChange={(w) => ink.setWidth('pen', w)}
+            options={WIDTH_PRESETS.pen.map((w, i) => ({ value: w, label: ['Fine', 'Medium', 'Bold', 'Marker'][i] ?? String(w) }))}
+          />
+        </View>
+      </Row>
+      <Divider />
+      <Row
+        label="Draw with finger"
+        detail={ink.fingerDrawing ? 'One finger writes, two fingers scroll' : 'Only the S Pen writes; fingers scroll and zoom'}
+      >
+        <View style={{ width: 160 }}>
+          <SegmentedControl<'off' | 'on'>
+            accessibilityLabel="Draw with finger"
+            value={ink.fingerDrawing ? 'on' : 'off'}
+            onChange={(v) => ink.set({ fingerDrawing: v === 'on' })}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'on', label: 'On' },
+            ]}
+          />
+        </View>
+      </Row>
+    </Card>
+  );
+}
+
 function SemestersSection() {
   const { data } = useQuery(() => semestersRepo.list(db()), ['semesters']);
   return (
@@ -254,4 +351,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 56, paddingVertical: space[2], flexWrap: 'wrap' },
   rowControl: { flexShrink: 0 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  chip: { minHeight: 36, paddingHorizontal: space[3], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
+  swatchRing: { padding: 2, borderRadius: 14, borderWidth: 2 },
+  swatch: { width: 22, height: 22, borderRadius: 11 },
 });

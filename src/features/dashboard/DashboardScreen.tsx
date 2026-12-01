@@ -456,6 +456,7 @@ function ProgressCard({ data }: { data: DashboardData }) {
 
 function RecentCard({ data }: { data: DashboardData }) {
   const { colors } = useTheme();
+  const router = useRouter();
   return (
     <Card>
       <SectionHeader title="Recently opened" />
@@ -463,7 +464,15 @@ function RecentCard({ data }: { data: DashboardData }) {
         data.recent.map((r) => {
           const Icon = r.kind === 'notebook' ? NotebookPen : FileText;
           return (
-            <View key={`${r.kind}-${r.id}`} style={styles.recentRow}>
+            <PressableScale
+              key={`${r.kind}-${r.id}`}
+              static
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${r.title}`}
+              onPress={() => router.push(`/${r.kind}/${r.id}`)}
+              style={({ pressed }) => [styles.recentRow, { backgroundColor: pressed ? colors.raised : 'transparent' }]}
+            >
+              {r.courseColor ? <CourseTab color={r.courseColor} height={24} /> : null}
               <Icon size={iconSize.sm} color={colors.textMuted} strokeWidth={iconStroke} />
               <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
                 {r.title}
@@ -471,12 +480,12 @@ function RecentCard({ data }: { data: DashboardData }) {
               <Text variant="mono" tone="muted">
                 {format.dayMonth(r.openedAt)}
               </Text>
-            </View>
+            </PressableScale>
           );
         })
       ) : (
         <Text variant="small" tone="muted">
-          Notebooks and documents you open will be listed here. Both arrive in Phase 2.
+          Notebooks and documents you open will be listed here.
         </Text>
       )}
     </Card>
@@ -541,6 +550,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   progressHead: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40 },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 44, paddingHorizontal: space[2], marginHorizontal: -space[2], borderRadius: radius.md },
   quick: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
 });
