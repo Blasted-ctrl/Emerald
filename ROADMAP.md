@@ -40,7 +40,7 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 ## Phase 2 — Notebooks and documents ✅
 
 - [x] Stylus input: pressure and tool type (pen / finger / mouse / other) come from Android `MotionEvent` through react-native-gesture-handler's native layer, so no custom stylus module was needed. Palm rejection works by tool type: when finger drawing is off, finger and palm contacts never draw
-- [ ] Stylus hover cursor and mapping the S Pen side button / eraser end to the eraser (not done; noted below)
+- [~] S Pen side button / eraser end act as the eraser (done in Phase 3/4 via `modules/emerald-stylus`, needs a real-pen check); stylus hover cursor not done
 - [x] Skia handwriting surface; strokes stored as editable vector points (5 bytes per point, binary) with bounding boxes
 - [x] Pen (pressure-sensitive), pencil, highlighter (multiplies under ink); whole-stroke and partial erasers in three sizes; colour palettes and width presets
 - [x] Undo/redo, lasso select with move, resize, recolour and delete; text boxes; straight lines, rectangles, ellipses
@@ -51,7 +51,7 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 - [x] PDF annotations (pen, highlighter, text) stored separately in page-relative coordinates; stay anchored at any zoom, orientation or screen size
 - [x] Bookmarks, page thumbnails, text search (needs Android 15+ for text extraction), resume at last page
 - [x] Exports: notebooks to vector PDF; documents to annotated PDF that keeps the original pages vector and searchable
-- [x] Split view: document and notebook side by side with a draggable divider (the AI tutor joins as a pane in Phase 3)
+- [x] Split view: document and notebook side by side with a draggable divider (the AI tutor joined as a pane in Phase 3)
 - [x] Course workspaces list their notebooks and documents; Overview's recent items open them
 - [x] Settings: default paper, pen colour and width, finger drawing
 
@@ -59,22 +59,30 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 
 **Not verified yet:** a physical Galaxy Tab S10 and S Pen. Real pen pressure, palm behaviour and writing latency can only be judged on the device.
 
-## Phase 3 — AI tutor
+## Phase 3 — AI tutor ✅
 
-- [ ] `server/`: small Node backend holding the OpenAI key, auth token per device, streaming proxy, usage tracking
-- [ ] Streaming chat with stop, retry, history and error states
-- [ ] Markdown, LaTeX, code and table rendering
-- [ ] Modes: Explain, Teach, Guide me, Quiz me, Check my work, Exam prep, Summarize
-- [ ] Choose documents/pages to send; explicit "this will be sent" notice
-- [ ] Page references only when the source supplies them
-- [ ] Image/handwriting analysis via vision input
+- [x] `server/`: dependency-free Node backend holding the OpenAI key (Responses API), Bearer access token with constant-time check, SSE streaming and strict-JSON endpoints, 25 MB body limit, rate limit, upstream timeouts and client-disconnect aborts, no prompt logging, 85 tests
+- [x] App never holds the OpenAI key; server address in settings, access token in the Android keystore
+- [x] Streaming chat with stop, retry, history, interrupted-answer recovery and error states
+- [x] Markdown, LaTeX (MathJax → SVG, native), code and table rendering
+- [x] Modes: Explain, Teach, Guide me, Quiz me, Check my work, Exam prep, Summarize, plus Study guide
+- [x] Choose PDF pages, notebook pages and photos to send; explicit "this will be sent" notice listing every item
+- [x] Page references only from `[Title, page N]` markers the app attaches; scanned PDF pages sent as images
+- [x] Image and handwriting analysis via vision input (photos, rendered notebook pages)
+- [x] Study guides saved and viewable; tutor in course workspaces and split view
+- [x] Token usage recorded per request and summarised in Settings
+- [x] S Pen side button erases (whole-stroke, partial or off) with a pop-in, fade-out eraser circle
 
-## Phase 4 — Active learning
+## Phase 4 — Active learning ✅
 
-- [ ] Flashcards: decks, cards with LaTeX and images, FSRS scheduling, Again/Hard/Good/Easy, history, mastery
-- [ ] Practice exams: all question types, timed/untimed, simulation mode, deterministic grading, AI grading with manual override, history, retakes
-- [ ] Weak-topic tracking from exam results
-- [ ] AI-generated cards, exams and study guides from selected material
+- [x] Flashcards: decks, cards with LaTeX and images, FSRS-7 scheduling, Again/Hard/Good/Easy with interval previews, learning steps, daily new-card limit, undo, history, mastery and recall
+- [x] Practice exams: multiple choice, true/false, short answer, maths, code and handwritten questions; timed/untimed; practice and simulation modes; autosave and resume; deterministic grading; AI grading with manual override; history and retakes
+- [x] Weak-topic tracking from exam results
+- [x] AI-generated cards (from material or a tutor answer, reviewed as drafts), exams (validated and cleaned) and study guides
+
+**Verified:** typecheck, lint, 199 app tests and 85 server tests. On the Android 16 tablet emulator, against the real Emerald server wired to a local stand-in for OpenAI: server setup in Settings, a streamed tutor answer with headings, display and inline maths, a table and a code block; flashcards made from that answer and saved through the draft review; a study session with learning-step intervals; an AI-generated exam taken as a timed simulation and graded on the device; and a notebook page attached to the tutor, which arrived at the server as a correct image of the page.
+
+**Not verified yet:** real OpenAI responses (needs your key in `server/.env`), the S Pen side button on the physical pen, picking photos and card images from the gallery, AI grading of handwritten answers end to end.
 
 ## Phase 5 — Productivity
 
@@ -98,7 +106,9 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 ## Known limitations (current)
 
 - Physical S Pen and Tab S10 behaviour has **not** been tested yet. Phase 2 was verified on an Android 16 tablet emulator with injected stylus events; real pressure curves, latency and palm contact need a session on the device.
-- No stylus hover cursor; S Pen side button / eraser end not mapped to the eraser.
+- No stylus hover cursor. The S Pen side-button eraser is untested on the physical pen.
+- AI features have not yet been run against OpenAI itself (only against the real server with a local stand-in).
+- Tutor photos are not stored, so a retry after an app restart goes without them.
 - PDF search reports the page and a snippet but does not highlight the match on the page; it needs Android 15+ and a text layer.
 - Annotated export skips rotated PDF pages (and says how many); exported text boxes are limited to Latin-1 characters.
 - Very large notebooks (hundreds of dense pages) have not been profiled yet; Phase 6 covers it.
