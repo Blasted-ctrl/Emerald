@@ -84,10 +84,10 @@ export function SearchScreen() {
           router.push(`/document/${r.id}`);
           break;
         case 'flashcard':
-          router.navigate('/flashcards');
+          router.navigate({ pathname: '/flashcards/card', params: { id: r.id } });
           break;
         case 'conversation':
-          router.navigate('/tutor');
+          router.navigate({ pathname: '/tutor', params: { c: r.id } });
           break;
       }
     });

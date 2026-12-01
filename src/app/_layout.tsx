@@ -14,8 +14,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Button, OverlayHost, Text } from '@/components/ui';
-import { openDatabase } from '@/database/client';
+import { db, openDatabase } from '@/database/client';
+import { tutorRepo } from '@/database/repositories/tutor';
 import { FocusTicker } from '@/features/focus/FocusTicker';
+import { useAiConnection } from '@/services/ai/connection';
 import { configureNotifications } from '@/services/notifications';
 import { useFocusStore } from '@/stores/focusStore';
 import { useInkSettings } from '@/stores/inkSettingsStore';
@@ -33,6 +35,8 @@ async function bootApp(): Promise<BootState> {
     await openDatabase();
     await useSettingsStore.getState().load();
     await useInkSettings.getState().load();
+    await useAiConnection.getState().load();
+    await tutorRepo.recoverInterrupted(db());
     await useFocusStore.getState().restore();
     configureNotifications().catch(() => undefined);
     return { status: 'ready' };
@@ -120,7 +124,8 @@ function AppStack() {
         <Stack.Screen name="more" options={modal} />
         <Stack.Screen name="notebook/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
         <Stack.Screen name="document/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
-        <Stack.Screen name="split" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.chrome } }} />
+        <Stack.Screen name="card-drafts" options={{ animation: 'slide_from_bottom', contentStyle: { backgroundColor: colors.background } }} />
+        <Stack.Screen name="split"options={{ animation: 'fade', contentStyle: { backgroundColor: colors.chrome } }} />
       </Stack>
     </>
   );

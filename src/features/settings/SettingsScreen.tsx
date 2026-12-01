@@ -16,8 +16,9 @@ import {
   TextField,
 } from '@/components/ui';
 import { INK_COLORS, PAPER_TEMPLATES, WIDTH_PRESETS } from '@/features/ink/types';
-import { useInkSettings } from '@/stores/inkSettingsStore';
+import { useInkSettings, type PenButtonAction } from '@/stores/inkSettingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { AiSection } from './AiSection';
 import { db } from '@/database/client';
 import { LATEST_SCHEMA_VERSION, getSchemaVersion } from '@/database/migrations';
 import { libraryRepo } from '@/database/repositories/library';
@@ -40,6 +41,7 @@ export function SettingsScreen() {
           <ProfileSection />
           <AppearanceSection />
           <GoalsSection />
+          <AiSection />
         </View>
         <View style={[styles.col, { gap: space[6] }]}>
           <InkSection />
@@ -261,6 +263,21 @@ function InkSection() {
           />
         </View>
       </Row>
+      <Divider />
+      <Row label="S Pen side button" detail="Hold it while writing to erase. Stroke removes whole strokes, Partial only what the circle touches">
+        <View style={{ width: 260 }}>
+          <SegmentedControl<PenButtonAction>
+            accessibilityLabel="S Pen side button"
+            value={ink.penButton}
+            onChange={(v) => ink.set({ penButton: v })}
+            options={[
+              { value: 'eraser', label: 'Stroke' },
+              { value: 'partialEraser', label: 'Partial' },
+              { value: 'off', label: 'Off' },
+            ]}
+          />
+        </View>
+      </Row>
     </Card>
   );
 }
@@ -313,8 +330,8 @@ function DataSection() {
     <Card>
       <SectionHeader title="Data" />
       <Text variant="small" tone="secondary">
-        Everything is stored on this device in a local SQLite database. Nothing is sent anywhere. AI features in
-        Phase 3 will only send material you explicitly select.
+        Everything is stored on this device in a local SQLite database. AI features send only the material you
+        select, and only to the AI server set up above.
       </Text>
       <View style={{ marginTop: space[4], marginBottom: space[3], gap: space[1] }}>
         <Text variant="mono" tone="muted">
