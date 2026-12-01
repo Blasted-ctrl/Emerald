@@ -1,0 +1,17 @@
+{
+  "name": "emerald-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Small AI proxy for the Emerald study app. Holds the OpenAI API key so the app never has to.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.9.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "test": "node --test test/",
+    "token": "node src/token.js"
+  }
+}
