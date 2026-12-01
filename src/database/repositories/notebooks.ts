@@ -172,6 +172,15 @@ export const notebooksRepo = {
     return rows.map(mapPage);
   },
 
+  async listPagesById(db: SqlDatabase, ids: readonly ID[]): Promise<NotebookPage[]> {
+    if (!ids.length) return [];
+    const rows = await db.getAllAsync<PageRow>(
+      `SELECT * FROM notebook_pages WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      [...ids],
+    );
+    return rows.map(mapPage);
+  },
+
   /** Inserts a blank page after `afterPosition` (or at the end) and returns its id. */
   async addPage(
     db: SqlDatabase,

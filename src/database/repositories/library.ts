@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '../types';
+import { flashcardsRepo } from './flashcards';
 
 export type RecentItem = {
   kind: 'notebook' | 'document';
@@ -32,12 +33,9 @@ export const libraryRepo = {
     );
   },
 
+  /** Cards ready to study now, by the same rules as the study queue (daily new-card limit applied). */
   async flashcardsDue(db: SqlDatabase, now = Date.now()): Promise<number> {
-    const row = await db.getFirstAsync<{ n: number }>(
-      'SELECT COUNT(*) AS n FROM flashcards WHERE suspended = 0 AND due_at <= ?',
-      [now],
-    );
-    return row?.n ?? 0;
+    return (await flashcardsRepo.dueCount(db, null, now)).total;
   },
 
   async counts(db: SqlDatabase) {
