@@ -16,6 +16,13 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 const EAS_PROJECT_ID: string | undefined = undefined;
 
+/**
+ * Android versionCode for local release builds. Increase it by one for every
+ * APK you install over a previous one; Android refuses a lower or equal code.
+ * (EAS production builds manage their own code remotely.)
+ */
+const ANDROID_VERSION_CODE = 1;
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Emerald',
@@ -32,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.emerald.study',
+    versionCode: ANDROID_VERSION_CODE,
     adaptiveIcon: {
       backgroundColor: '#0D1117',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -71,6 +79,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     './plugins/with-windows-cmake-paths',
+    './plugins/with-release-signing',
   ],
   extra: {
     // Public, non-secret: where the Emerald AI backend lives. The OpenAI key

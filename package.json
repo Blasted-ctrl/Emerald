@@ -15,6 +15,7 @@
     "test:watch": "jest --watchAll",
     "check": "npm run typecheck && npm run lint && npm test",
     "server": "npm --prefix server run dev",
+    "build:apk:local": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
     "build:apk:preview": "eas build --platform android --profile preview",
     "build:apk:production": "eas build --platform android --profile production",
     "build:dev": "eas build --platform android --profile development"

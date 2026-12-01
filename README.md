@@ -162,48 +162,67 @@ delete `android/app/.cxx` and build again.
 
 ## Building an installable APK
 
-Builds run on Expo's EAS servers, so you do not need Android Studio. EAS also
-creates and stores the Android signing key, which keeps every future build
-installable over the previous one.
+Emerald is signed with its own permanent release key. Every APK you install
+over a previous one must be signed with **the same key**, so the key is created
+once and reused for every build.
 
-```bash
-# One time: sign in and link the project
-npx eas-cli@latest login
-npx eas-cli@latest init
+### One time: create the signing key
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\create-release-key.ps1
 ```
 
-`eas init` prints a project id. Paste it into `EAS_PROJECT_ID` at the top of
-[`app.config.ts`](app.config.ts) and commit it.
+You choose the password; the script creates `%USERPROFILE%\.emerald\emerald-release.keystore`
+and stores the signing settings in `%USERPROFILE%\.gradle\gradle.properties`
+(outside the repository; that file holds the password in plain text, so treat it as
+sensitive). **Back up the keystore and the password.** Without them you cannot
+update the installed app; you would have to uninstall it, which deletes its data.
 
-| Profile | Command | What you get |
-| --- | --- | --- |
-| development | `npm run build:dev` | Debug APK with the dev client, for `npm start` |
-| preview | `npm run build:apk:preview` | Standalone release APK to try a version |
-| production | `npm run build:apk:production` | Standalone release APK for daily use (version code auto-increments) |
+### Build the APK
 
-When a build finishes, EAS shows a link and a QR code. Open it on the tablet to
-download and install the APK. Alternatively download it to your computer and run:
-
-```bash
-adb install -r path/to/emerald.apk
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1
 ```
 
-`-r` replaces the installed app and keeps its data.
+The signed APK lands in `dist\Emerald-<version>-<versionCode>.apk` (the `dist`
+folder is not committed). It contains code for ARM devices such as the Tab S10
+and for the x86_64 emulator. A release build refuses to run if the key is not set
+up, so it can never accidentally be signed with the public debug key.
 
-All profiles produce APKs (not Play Store bundles); the app id is
-`com.emerald.study` and it never needs to be published to Google Play.
+### Install it on the Galaxy Tab S10
+
+Either:
+
+- **Over USB:** enable USB debugging (see [Running on the Galaxy Tab S10](#running-on-the-galaxy-tab-s10)), connect the tablet, then
+  ```powershell
+  adb install -r dist\Emerald-0.1.0-1.apk
+  ```
+  `-r` replaces an installed copy and keeps its data.
+- **Without a cable:** copy the APK to the tablet (USB file transfer, Google Drive,
+  Quick Share), open it in **My Files**, and allow installing from that app when
+  Android asks.
+
+Emerald appears in the app drawer. The release APK runs on its own; it does not
+need Metro or a computer.
+
+### Cloud builds with EAS (optional)
+
+The `eas.json` profiles also produce APKs on Expo's servers. To keep updates
+installable, EAS must sign with the same key: create `credentials.json` (it is
+git-ignored) pointing at the keystore, set `"credentialsSource": "local"` on the
+profile you use, then run `npm run build:apk:production`. Never let EAS generate
+a new Android keystore for Emerald.
 
 ## Updating without losing data
 
-Your data stays when you install a newer Emerald as long as three things hold,
-and the project is set up so they do:
+Your data stays when you install a newer Emerald as long as three things hold:
 
-1. **Same application id** (`com.emerald.study`) — fixed in `app.config.ts`.
-2. **Same signing key** — EAS keeps one keystore for the project. Never run
-   `eas credentials` to replace it, and never uninstall the app to "fix" an
-   install error (uninstalling deletes the data).
-3. **Higher version code** — the production profile auto-increments it
-   (`appVersionSource: remote`).
+1. **Same application id** (`com.emerald.study`), fixed in `app.config.ts`.
+2. **Same signing key**: the keystore from `scripts/create-release-key.ps1`.
+   Never replace it, and never uninstall the app to "fix" an install error
+   (uninstalling deletes the data).
+3. **Higher version code**: raise `ANDROID_VERSION_CODE` in `app.config.ts`
+   by one before building an update. Android refuses a lower or equal code.
 
 On first launch after an update, Emerald runs any pending database migrations
 inside a transaction. If a migration fails, the database stays at its previous
