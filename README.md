@@ -18,7 +18,7 @@ offline. The only features that reach the network are the AI ones (tutor,
 generated cards and exams, AI grading), they go only to an AI server you run
 yourself, and only with material you explicitly choose to send.
 
-- **Status:** Phase 4 (AI tutor, flashcards, practice exams) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
+- **Status:** Phase 5 (calendar, reminders, study plans, analytics, backup) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
 - **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · Gesture Handler 3 · Skia · SQLite · Zustand · ts-fsrs · marked + MathJax · a dependency-free Node server for OpenAI
 
 ## Contents
@@ -49,9 +49,13 @@ yourself, and only with material you explicitly choose to send.
 | **Course workspace** | Tabs for Overview, Notes, Documents, Tasks, Practice and AI Tutor. Overview shows open work, the weekly schedule, a countdown to the next exam, study time for the course and its topics. Tasks lists every assignment and exam. |
 | **Assignments** | Title, course, due date and time, priority, notes. Tick off with undo. Overdue and due-soon states. |
 | **Exams** | Real exam dates per course with time, duration, location and grade weight. Countdowns everywhere they appear. |
-| **Focus** | Pomodoro (custom focus/break/long-break lengths) and stopwatch. Timestamp-based, so it stays correct when the app is backgrounded, the screen is locked or the app is killed and reopened. Completed blocks are logged as study sessions. Distraction-free full-screen view. Local notification when a block or break ends (Android/iOS). |
+| **Focus** | Pomodoro (custom focus/break/long-break lengths) and stopwatch. Timestamp-based, so it stays correct when the app is backgrounded, the screen is locked or the app is killed and reopened. Completed blocks are logged as study sessions. Distraction-free full-screen view. Local notification when a block or break ends (Android/iOS). History grouped by day with daily totals; tap a session to write notes on it. |
 | **Study log** | Log time studied away from the timer. Delete sessions from history. |
-| **Calendar** | Week agenda combining class times, exams, deadlines and logged study, with week navigation. |
+| **Calendar** | Month, week and day views of class times, exams, deadlines, logged study and your own events. Events can be all-day or timed, belong to a course, repeat (daily, weekly on chosen days, monthly; every N; until a date or N times) and carry a reminder. Edit or delete one occurrence or the whole series. The day view is an hour grid with overlapping items side by side and a now-line. |
+| **Reminders** | Local notifications for assignment deadlines and exams (1 hour to 2 days before, or off) and for events with a reminder. The next two weeks are re-planned whenever the app opens or something changes, so repeating events never run out of reminders. |
+| **Study plans** | From any exam: set study hours per week, session length, days and time of day; Emerald finds free slots around everything already in your calendar. With the AI server, the AI decides what each session covers from your weak practice-exam topics and any material you attach; without it, sessions rotate through weak topics (or first pass → practice → mixed review) and end with a timed run. Nothing is added until you confirm; sessions can be ticked off, and replacing a plan keeps the finished ones. |
+| **Analytics** | Study time for a week, month, semester (or 90 days) or all time with the change against the previous period, daily and weekly goal completion, time per course, current and longest streak with a 12-week heatmap, flashcard reviews, recall and card stages, practice-exam scores and trend, strongest and weakest topics, and workload ahead. Filter by course. Every number comes from recorded activity. |
+| **Backup and restore** | One `.emerald` file (a zip) with the database, every imported PDF and flashcard images, checksummed. Restore validates it, shows what it contains, saves a copy of the current data first (so it can be undone) and swaps everything in only when the whole backup checked out; an interrupted restore is rolled back on the next start. Also "Export my data" as CSV, JSON and Markdown. The AI access token is never included. |
 | **Search** | One search across courses (name, code, professor), assignments, exams, notebooks, documents, flashcards and tutor conversations, including message text. |
 | **Notebooks** | Handwritten notes on a continuous, zoomable page stack. Pressure-sensitive pen, pencil and highlighter; whole-stroke and partial erasers; lasso select to move, resize, recolour or delete; text boxes; lines, rectangles and ellipses; undo and redo. Seven papers: blank, lined, grid, dotted, engineering, Cornell, isometric. Add, duplicate, reorder and delete pages; change paper per page. Everything saves as you write. Export to a vector PDF. |
 | **Documents** | Import PDFs from the Android file picker (the original is copied, never changed). Continuous scrolling with pinch-zoom, page thumbnails, bookmarks, text search, resume where you left off. Switch to annotate mode to write, highlight and add text on the pages; annotations are stored separately and export into an annotated PDF that keeps the original pages sharp and searchable. |
@@ -59,18 +63,15 @@ yourself, and only with material you explicitly choose to send.
 | **AI Tutor** | Conversations with eight modes: Explain, Teach, Guide me (hints, never the answer), Quiz me (one question at a time with a running score), Check my work, Exam prep, Summarize and Study guide. Answers stream in and render Markdown, LaTeX (inline and display), code blocks and tables. Attach PDF pages, notebook pages (sent as images, so handwriting is read) and photos; a notice lists exactly what will be sent before you press send, and answers cite only real `[Title, page N]` markers. Stop, retry, errors with a retry button, history, and per-message token counts. Turn any answer into flashcards or save it as a study guide. Each course has its own tutor tab. |
 | **Flashcards** | Decks per course, cards with Markdown/LaTeX and an image per side, FSRS-7 scheduling (ts-fsrs) with Again/Hard/Good/Easy showing each next interval, learning steps, 20 new cards per deck per day, undo, review history, mastery (new, learning, young, mastered) and 30-day recall. Generate cards with AI from selected PDF or notebook pages, or from a tutor answer; drafts open for editing before anything is saved. |
 | **Practice exams** | Write exams with multiple choice (single or select-all), true/false, short answer, maths (numeric with tolerance, fractions, `pi`), code and handwritten (S Pen) questions, or generate them with AI from your material. Take them untimed or timed, in Practice mode (check as you go) or Simulation (answers hidden until submit); answers autosave and an unfinished attempt resumes. Deterministic grading on the device, AI grading for free-form answers and handwriting, manual override on every question, attempt history and retakes. **Weak topics** ranks topics by accuracy across all graded answers. |
-| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, S Pen side-button action, AI server address and access token, model choice (fast/standard/best), AI usage this month, semesters, schema info. |
+| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, S Pen side-button action, AI server address and access token, model choice (fast/standard/best), AI usage this month, reminders, backup and restore, data export, semesters, schema info. |
 | **Navigation** | Collapsible sidebar on tablets (≥768 dp wide); bottom bar plus a "More" sheet on phones. Android back returns to Overview from any destination. |
 
-Analytics is the one destination still to come; it opens an honest "not built
-yet" page that says which phase delivers it. Nothing in the app is a decorative
-button that does nothing.
+Nothing in the app is a decorative button that does nothing.
 
 ## What's coming
 
 | Phase | Focus |
 | --- | --- |
-| 5 | Full calendar (month/day, recurring events, study plans), analytics, backup and restore |
 | 6 | On-device QA on the Tab S10 and the production APK |
 
 Details and progress live in [ROADMAP.md](ROADMAP.md).
@@ -118,7 +119,7 @@ Other ways to run:
 ```bash
 npm run start:go     # Expo Go, for quick looks (untested on device; Phase 2's native stylus module will need the dev build)
 npm run android      # local native build to a connected device/emulator (needs Android Studio + JDK 17)
-npm run web          # browser preview for quick UI work; data is stored in the browser
+npm run web          # browser preview for quick UI work; data is stored in the browser (copies Skia's canvaskit.wasm into public/ first)
 ```
 
 ## Running on the Galaxy Tab S10
@@ -230,8 +231,9 @@ Your data stays when you install a newer Emerald as long as three things hold:
 On first launch after an update, Emerald runs any pending database migrations
 inside a transaction. If a migration fails, the database stays at its previous
 version and the app shows an error instead of continuing with half-migrated
-data. Migrations are append-only and never delete user data. A full backup and
-restore feature arrives in Phase 5; until then, keep the tablet's own backups on.
+data. Migrations are append-only and never delete user data. Before a big update,
+make a backup in **Settings → Backup and restore** and keep the file somewhere
+off the tablet (Google Drive, a computer).
 
 ## Environment variables
 
@@ -323,7 +325,11 @@ emerald/
 │   │   ├── flashcards/    Decks, FSRS scheduling (srs.ts), study session, AI card generation, drafts
 │   │   ├── practice/      Practice exams: question model, grading, AI generation and grading, handwriting pad
 │   │   ├── material/      Picker for PDF pages, notebook pages and photos, and the "what will be sent" notice
-│   │   ├── calendar/  search/  settings/  navigation/  planned/
+│   │   ├── calendar/      Month/week/day views, events and recurrence, reminders
+│   │   ├── planner/       Exam study plans: free-slot finder and AI session topics
+│   │   ├── analytics/     Analytics metrics (pure) and SVG charts
+│   │   ├── backup/        Backup and restore card
+│   │   ├── search/  settings/  navigation/  planned/
 │   ├── components/rich/   Markdown + LaTeX renderer (marked tokens → RN, MathJax TeX → SVG, no WebView)
 │   ├── database/
 │   │   ├── client.ts      Opens SQLite, enables foreign keys/WAL, runs migrations
@@ -406,7 +412,7 @@ later features add behaviour rather than reshape tables:
 `flashcard_decks`, `flashcards`, `flashcard_reviews`, `practice_exams`,
 `questions`, `exam_attempts`, `attempt_answers`, `study_sessions`,
 `ai_conversations`, `ai_messages`, and since migration 3 `ai_usage` and
-`study_guides`. Migration 3 also gave flashcards the full FSRS-7 memory state
+`study_guides`. Migration 4 gave calendar events reminders, deleted occurrences of repeating series, exam study-plan links and a done mark. Migration 3 also gave flashcards the full FSRS-7 memory state
 (and each review the data needed to undo it exactly), questions a topic label,
 tolerance and language, and conversations their attached material (references
 only; photos are never stored).
@@ -472,7 +478,14 @@ flashcards (queue order, daily new-card limit, review and exact undo, stats,
 AI card cleaning), and practice exams (grading for every question type, partial
 credit, numeric tolerance, attempts, overrides, weak-topic maths, cleaning of
 AI-generated questions). The server has its own 85 tests (`cd server; npm test`)
-against a fake OpenAI. 199 app tests in total.
+against a fake OpenAI.
+
+Phase 5 added tests for repeat rules (intervals, weekdays, month ends, deleted
+occurrences, daylight-saving changes), the day-view layout, the study-plan slot
+finder and its topic fallback, analytics (periods, streaks, deltas, goals,
+midnight-spanning sessions, DST) and backup (manifest validation, checksums,
+path remapping between installs, CSV escaping, and full backup → restore → undo
+round trips with simulated crashes). 328 app tests in total.
 
 ## Known limitations
 
@@ -499,5 +512,11 @@ against a fake OpenAI. 199 app tests in total.
   is not requested yet, so a focus-end notification can arrive slightly late.
   The timer itself is always correct.
 - Keyboard shortcuts are not wired up yet.
+- Backup and restore are tested against a simulated device (real SQLite files and
+  folders) but not yet on the tablet; make a backup and check it before relying on it.
+- Semester start and end dates cannot be set yet, so Analytics uses the last 90
+  days instead of "this semester".
+- Phase 5 screens were checked in the browser preview at tablet size, not on the
+  tablet; reminders and backup need the Android app.
 
 See [ROADMAP.md](ROADMAP.md) for the complete list.

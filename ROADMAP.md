@@ -84,13 +84,19 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 
 **Not verified yet:** real OpenAI responses (needs your key in `server/.env`), the S Pen side button on the physical pen, picking photos and card images from the gallery, AI grading of handwritten answers end to end.
 
-## Phase 5 — Productivity
+## Phase 5 — Productivity ✅
 
-- [~] Focus mode: core done in Phase 1; still to do: per-session notes, richer history, full-screen lock-task option
-- [ ] Calendar: month and day views, custom and recurring events, deadline notifications
-- [ ] AI-proposed study plans before exams (user confirms before anything is added)
-- [ ] Analytics: daily/weekly/monthly hours, per-course time, consistency, retention, scores, strong/weak topics, goal completion
-- [ ] Backup and restore (database + notebooks + PDFs + attachments as one archive), data export
+- [x] Focus mode: per-session notes and a history grouped by day with totals (a full-screen lock-task option was left out: Android's lock-task mode needs device-owner setup that does not fit a personal app)
+- [x] Calendar: month, week and day views; custom, all-day and repeating events (daily, weekly on chosen days, monthly; every N; until a date or N times); edit or delete one occurrence or the series
+- [x] Reminders for deadlines, exams and events as local notifications, re-planned for the next two weeks on every start and change
+- [x] Study plans before exams: free-slot finder over the real calendar, AI-chosen session content (with an offline fallback), confirmed before anything is added, sessions can be ticked off
+- [x] Analytics: study time by day/week/month with goal lines, per-course time, streaks and heatmap, flashcard recall and stages, exam scores and trend, strong/weak topics, workload ahead
+- [x] Backup and restore as one checksummed `.emerald` archive (database, PDFs, card images) with automatic pre-restore copy, undo and crash recovery; data export as CSV/JSON/Markdown
+- [x] Browser preview loads Skia's WebAssembly build, so every screen can be checked without the emulator
+
+**Verified:** typecheck, lint, 328 app tests. In the browser preview at 1280×800: creating courses, an exam and a weekly repeating event through the forms; month, week and day views; editing one occurrence vs the series; making an exam study plan around existing events and logged study and adding it to the calendar; Analytics with logged sessions; focus history notes; Settings cards.
+
+**Not verified yet:** reminders and backup/restore on the tablet (they need the Android app), AI-chosen study-plan content against the real AI server.
 
 ## Phase 6 — QA and deployment
 
