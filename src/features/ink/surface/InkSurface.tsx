@@ -109,7 +109,8 @@ const MODE_LASSO = 4;
 const MODE_MOVE = 5;
 const MODE_RESIZE = 6;
 
-const EMPTY_PATH = Skia.PathBuilder.Make().build();
+// Built on first render (not at import): the web preview loads Skia asynchronously.
+const emptyPath = () => Skia.PathBuilder.Make().build();
 const RESOLUTION_BUCKETS = [900, 1400, 2000, 2800];
 
 /**
@@ -676,6 +677,7 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
   const liveTransform = useDerivedValue(() => [{ translateY: offsets.value[livePage.value] ?? 0 }]);
   const liveInkTool = isInkTool(settings.tool) ? settings.tool : 'pen';
   const liveWidth = settings.widths[liveInkTool];
+  const [EMPTY_PATH] = useState(emptyPath);
   const livePath = useDerivedValue(() => {
     const pts = live.value;
     if (pts.length < 3) return EMPTY_PATH;

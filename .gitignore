@@ -57,3 +57,6 @@ credentials.json
 modules/*/android/build/
 modules/*/android/.cxx/
 modules/*/ios/build/
+
+# Copied from node_modules by scripts/setup-web.js
+public/canvaskit.wasm

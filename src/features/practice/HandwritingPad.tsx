@@ -20,7 +20,8 @@ import { createId } from '@/utils/id';
 import { encodeHandwriting, PAD_HEIGHT, PAD_INK_COLOR, PAD_INK_WIDTH, PAD_WIDTH, responseToStrokes } from './handwriting';
 import type { HandwrittenResponse } from './model';
 
-const EMPTY_PATH = Skia.PathBuilder.Make().build();
+// Built on first render (not at import): the web preview loads Skia asynchronously.
+const emptyPath = () => Skia.PathBuilder.Make().build();
 const ERASE_RADIUS = 14;
 const HISTORY = 50;
 
@@ -188,6 +189,7 @@ export function HandwritingPad({ initial, onChange, readOnly = false, onDrawingC
     },
   });
 
+  const [EMPTY_PATH] = useState(emptyPath);
   const livePath = useDerivedValue(() => (live.value.length < 3 ? EMPTY_PATH : inkPath(live.value, 'pen', PAD_INK_WIDTH)));
   const picture = useMemo(() => recordStrokes(strokes, PAD_WIDTH, PAD_HEIGHT), [strokes]);
   const paper = useMemo(() => paperPicture('lined', PAD_WIDTH, PAD_HEIGHT), []);
