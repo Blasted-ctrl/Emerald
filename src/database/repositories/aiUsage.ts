@@ -2,7 +2,7 @@ import { createId } from '@/utils/id';
 
 import type { SqlDatabase } from '../types';
 
-export type AiFeature = 'tutor' | 'study_guide' | 'cards' | 'exam' | 'grading' | 'handwriting' | 'study_plan';
+export type AiFeature = 'tutor' | 'study_guide' | 'cards' | 'exam' | 'grading' | 'handwriting' | 'study_plan' | 'studio' | 'audio_question';
 
 export type UsageTotals = { requests: number; inputTokens: number; outputTokens: number };
 

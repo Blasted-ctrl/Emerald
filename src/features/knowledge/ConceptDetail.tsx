@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Check, Lightbulb, Link2, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, Dna, Hammer, Languages, Lightbulb, Link2, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -100,6 +100,25 @@ export function ConceptDetail({
           {concept.description}
         </Text>
       ) : null}
+
+      <View style={styles.studioRow}>
+        {(
+          [
+            ['translator', 'Translate', Languages],
+            ['dna', 'Concept DNA', Dna],
+            ['project', 'Build it', Hammer],
+          ] as const
+        ).map(([kind, label, icon]) => (
+          <Button
+            key={kind}
+            label={label}
+            size="sm"
+            variant="ghost"
+            icon={icon}
+            onPress={() => router.push({ pathname: '/tutor/studio/new', params: { kind, concept: concept.id } })}
+          />
+        ))}
+      </View>
 
       <View style={[styles.levelCard, { backgroundColor: colors.raised, borderColor: colors.hairline }]}>
         <View style={styles.rowBetween}>
@@ -337,6 +356,7 @@ function EvidenceRow({ evidence: e }: { evidence: Evidence }) {
 const styles = StyleSheet.create({
   root: { gap: space[5] },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
+  studioRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1], marginLeft: -space[3], marginVertical: -space[2] },
   levelCard: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space[4], gap: space[3] },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4], marginTop: space[1] },

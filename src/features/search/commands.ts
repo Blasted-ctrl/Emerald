@@ -4,6 +4,7 @@ import {
   ClipboardPlus,
   Clock,
   FilePlus2,
+  Library,
   ListPlus,
   MoonStar,
   NotebookPen,
@@ -35,6 +36,7 @@ const ACTIONS: Command[] = [
   { id: 'new-event', label: 'New calendar event', keywords: 'lecture class meeting schedule repeat', icon: CalendarPlus, href: '/event-form' },
   { id: 'log-study', label: 'Log study time', keywords: 'session manual hours record', icon: Clock, href: '/session-form' },
   { id: 'start-focus', label: 'Start a focus session', keywords: 'pomodoro timer stopwatch concentrate', icon: Timer, href: '/focus' },
+  { id: 'open-studio', label: 'Open the Studio', keywords: 'study guide formula sheet glossary faq mind map comparison audio lesson podcast translator build project reverse engineering what if concept dna', icon: Library, href: '/tutor/studio' },
   {
     id: 'toggle-theme',
     label: 'Switch between light and dark',
