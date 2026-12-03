@@ -6,6 +6,7 @@ import { coursesRepo } from '@/database/repositories/courses';
 import { examsRepo } from '@/database/repositories/exams';
 import { libraryRepo } from '@/database/repositories/library';
 import { searchAll, toLikePattern } from '@/database/repositories/search';
+import { semestersRepo } from '@/database/repositories/semesters';
 import { mergeSettings, settingsRepo } from '@/database/repositories/settings';
 import { distributeAcrossDays, studySessionsRepo } from '@/database/repositories/studySessions';
 import { DEFAULT_SETTINGS } from '@/types/models';
@@ -200,5 +201,19 @@ describe('search', () => {
     await db.runAsync("INSERT INTO flashcards (id, deck_id, front, back, due_at, created_at, updated_at) VALUES ('f1','d','a','b', 100, 0, 0)");
     await db.runAsync("INSERT INTO flashcards (id, deck_id, front, back, due_at, created_at, updated_at) VALUES ('f2','d','a','b', 900, 0, 0)");
     expect(await libraryRepo.flashcardsDue(db, 500)).toBe(1);
+  });
+});
+
+describe('semester dates', () => {
+  it('stores days as local midnights and refuses an end before the start', async () => {
+    const db = await createTestDb();
+    const s = await semestersRepo.create(db, 'Spring 2027');
+    await semestersRepo.setDates(db, s.id, new Date(2027, 0, 12, 15, 30).getTime(), new Date(2027, 4, 7, 9).getTime());
+    const [saved] = await semestersRepo.list(db);
+    expect(saved!.startDate).toBe(new Date(2027, 0, 12).getTime());
+    expect(saved!.endDate).toBe(new Date(2027, 4, 7).getTime());
+    await expect(semestersRepo.setDates(db, s.id, new Date(2027, 4, 7).getTime(), new Date(2027, 0, 12).getTime())).rejects.toThrow('end after');
+    await semestersRepo.setDates(db, s.id, null, null);
+    expect((await semestersRepo.list(db))[0]!.startDate).toBeNull();
   });
 });

@@ -1,5 +1,4 @@
 import Constants from 'expo-constants';
-import { Trash } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -7,7 +6,6 @@ import {
   Button,
   Card,
   Divider,
-  IconButton,
   PressableScale,
   Screen,
   SectionHeader,
@@ -22,24 +20,23 @@ import { BackupSection } from '@/features/backup/BackupSection';
 import { RemindersSection } from '@/features/calendar/RemindersSection';
 
 import { AiSection } from './AiSection';
+import { SemestersSection } from './SemestersSection';
 import { db } from '@/database/client';
 import { LATEST_SCHEMA_VERSION, getSchemaVersion } from '@/database/migrations';
 import { libraryRepo } from '@/database/repositories/library';
-import { semestersRepo } from '@/database/repositories/semesters';
 import { useLayout } from '@/hooks/useLayout';
 import { useQuery } from '@/hooks/useQuery';
-import { mutate } from '@/stores/dataStore';
-import { confirm, showError } from '@/stores/overlayStore';
+import { showError } from '@/stores/overlayStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { radius, space } from '@/theme/tokens';
 import type { ThemePreference } from '@/types/models';
 import { formatDuration } from '@/utils/date';
 
 export function SettingsScreen() {
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   return (
     <Screen title="Settings">
-      <View style={[styles.columns, !isTablet && styles.stack]}>
+      <View style={[styles.columns, !twoColumns && styles.stack]}>
         <View style={[styles.col, { gap: space[6] }]}>
           <ProfileSection />
           <AppearanceSection />
@@ -163,7 +160,7 @@ function GoalsSection() {
         <MinutesControl label="daily goal" value={settings.dailyGoalMinutes} step={15} min={15} max={16 * 60} onChange={(v) => update('dailyGoalMinutes', v).catch(showError)} />
       </Row>
       <Divider />
-      <Row label="Weekly goal" detail="Used by Analytics in Phase 5">
+      <Row label="Weekly goal" detail="Shown in Analytics against your weekly study time">
         <MinutesControl label="weekly goal" value={settings.weeklyGoalMinutes} step={60} min={60} max={100 * 60} onChange={(v) => update('weeklyGoalMinutes', v).catch(showError)} />
       </Row>
       <Divider />
@@ -283,45 +280,6 @@ function InkSection() {
           />
         </View>
       </Row>
-    </Card>
-  );
-}
-
-function SemestersSection() {
-  const { data } = useQuery(() => semestersRepo.list(db()), ['semesters']);
-  return (
-    <Card>
-      <SectionHeader title="Semesters" detail={data?.length ? String(data.length) : undefined} />
-      {data?.length ? (
-        data.map((s, i) => (
-          <View key={s.id}>
-            {i > 0 ? <Divider /> : null}
-            <View style={styles.row}>
-              <Text variant="body" style={{ flex: 1 }}>
-                {s.name}
-              </Text>
-              <IconButton
-                icon={Trash}
-                label={`Delete semester ${s.name}`}
-                size={36}
-                onPress={async () => {
-                  const ok = await confirm({
-                    title: `Delete ${s.name}?`,
-                    message: 'Courses in this semester are kept; they just lose the semester label.',
-                    confirmLabel: 'Delete semester',
-                    destructive: true,
-                  });
-                  if (ok) mutate(['semesters', 'courses'], () => semestersRepo.remove(db(), s.id)).catch(showError);
-                }}
-              />
-            </View>
-          </View>
-        ))
-      ) : (
-        <Text variant="small" tone="muted">
-          Semesters are created when you type one into a course.
-        </Text>
-      )}
     </Card>
   );
 }

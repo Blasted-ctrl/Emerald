@@ -1,4 +1,5 @@
 import type { ID, Semester } from '@/types/models';
+import { startOfDay } from '@/utils/date';
 import { createId } from '@/utils/id';
 
 import type { SqlDatabase } from '../types';
@@ -53,6 +54,17 @@ export const semestersRepo = {
       now,
       id,
     ]);
+  },
+
+  /**
+   * Sets the first and last day of a semester (either may be cleared).
+   * Stored as local midnights; the end must not be before the start.
+   */
+  async setDates(db: SqlDatabase, id: ID, start: number | null, end: number | null, now = Date.now()): Promise<void> {
+    const s = start == null ? null : startOfDay(start);
+    const e = end == null ? null : startOfDay(end);
+    if (s != null && e != null && e < s) throw new Error('The semester must end after it starts');
+    await db.runAsync('UPDATE semesters SET start_date = ?, end_date = ?, updated_at = ? WHERE id = ?', [s, e, now, id]);
   },
 
   /** Courses in a deleted semester keep existing, without a semester. */
