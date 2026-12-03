@@ -295,12 +295,14 @@ function Workbench({
       <View style={[styles.layout, twoColumns ? styles.row : styles.column]}>
         <View style={[styles.editorCol, twoColumns ? { flex: 3 } : { flex: 3, minHeight: 280 }]}>
           <View style={styles.editorHead}>
-            <SegmentedControl
-              accessibilityLabel="Language"
-              options={CODE_LANGUAGES.map((l) => ({ value: l, label: LANGUAGES[l].label }))}
-              value={draft.language}
-              onChange={switchLanguage}
-            />
+            <View style={styles.languages}>
+              <SegmentedControl
+                accessibilityLabel="Language"
+                options={CODE_LANGUAGES.map((l) => ({ value: l, label: LANGUAGES[l].label }))}
+                value={draft.language}
+                onChange={switchLanguage}
+              />
+            </View>
             <TitleInput value={draft.title} onChange={(title) => edit({ title })} />
           </View>
           {showImportNote ? (
@@ -716,6 +718,7 @@ function SnippetsPanel({
 }
 
 const styles = StyleSheet.create({
+  languages: { width: 220 },
   layout: { flex: 1, gap: space[4], paddingBottom: space[4] },
   row: { flexDirection: 'row' },
   column: { flexDirection: 'column' },
