@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, OverlayHost, Text } from '@/components/ui';
 import { db, openDatabase } from '@/database/client';
 import { tutorRepo } from '@/database/repositories/tutor';
+import { AutoBackupSync } from '@/features/backup/AutoBackupSync';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { ProgressSync } from '@/features/progress/ProgressSync';
@@ -99,6 +100,7 @@ export default function RootLayout() {
               <FocusTicker />
               <RemindersSync />
               <ProgressSync />
+              <AutoBackupSync />
               <KeyboardShortcuts />
               <OverlayHost />
             </>

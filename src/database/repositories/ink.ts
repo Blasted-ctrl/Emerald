@@ -1,6 +1,6 @@
 import { decodePoints, encodePoints } from '@/features/ink/encoding';
 import { computeBBox } from '@/features/ink/geometry';
-import type { InkStroke, InkTool, TextElement } from '@/features/ink/types';
+import type { ImageElement, InkStroke, InkTool, TextElement } from '@/features/ink/types';
 import type { ID } from '@/types/models';
 
 import type { SqlDatabase, SqlValue } from '../types';
@@ -13,7 +13,8 @@ export type InkTarget =
   | { kind: 'notebook'; pageId: ID }
   | { kind: 'pdf'; documentId: ID; pageIndex: number };
 
-export type PageInk = { strokes: InkStroke[]; texts: TextElement[] };
+/** Images exist on notebook pages only; PDF pages always load an empty list. */
+export type PageInk = { strokes: InkStroke[]; texts: TextElement[]; images: ImageElement[] };
 
 type StrokeRow = {
   id: string;
@@ -44,6 +45,21 @@ type AnnotationRow = {
 };
 
 type ElementRow = { id: string; kind: string; data: string; z: number };
+
+type ImageRow = {
+  id: string;
+  file_path: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  z: number;
+};
+
+function rowToImage(r: ImageRow): ImageElement {
+  return { id: r.id, kind: 'image', file: r.file_path, x: r.x, y: r.y, width: r.width, height: r.height, rotation: r.rotation, z: r.z };
+}
 
 function toBytes(v: unknown): Uint8Array {
   if (v instanceof Uint8Array) return v;
@@ -98,16 +114,18 @@ export function withBBox(stroke: InkStroke): InkStroke {
 export const inkRepo = {
   async load(db: SqlDatabase, target: InkTarget): Promise<PageInk> {
     if (target.kind === 'notebook') {
-      const [strokes, elements] = await Promise.all([
+      const [strokes, elements, images] = await Promise.all([
         db.getAllAsync<StrokeRow>('SELECT * FROM strokes WHERE page_id = ? ORDER BY z, created_at', [target.pageId]),
         db.getAllAsync<ElementRow>(
           "SELECT id, kind, data, z FROM page_elements WHERE page_id = ? AND kind = 'text' ORDER BY z",
           [target.pageId],
         ),
+        db.getAllAsync<ImageRow>('SELECT * FROM page_images WHERE page_id = ? ORDER BY z, created_at', [target.pageId]),
       ]);
       return {
         strokes: strokes.map(rowToStroke),
         texts: elements.map((e) => parseText(e.id, e.z, e.data)).filter((t): t is TextElement => !!t),
+        images: images.map(rowToImage),
       };
     }
     const rows = await db.getAllAsync<AnnotationRow>(
@@ -141,7 +159,7 @@ export const inkRepo = {
         createdAt: r.created_at,
       });
     }
-    return { strokes, texts };
+    return { strokes, texts, images: [] };
   },
 
   async addStrokes(db: SqlDatabase, target: InkTarget, strokes: InkStroke[]): Promise<void> {
@@ -197,6 +215,36 @@ export const inkRepo = {
       );
     }
     await touch(db, target);
+  },
+
+  /** Saves an image placed on a notebook page (insert or update by id). PDF pages do not hold images. */
+  async upsertImage(db: SqlDatabase, target: InkTarget, img: ImageElement): Promise<void> {
+    if (target.kind !== 'notebook') return;
+    const now = Date.now();
+    await db.runAsync(
+      `INSERT INTO page_images (id, page_id, file_path, x, y, width, height, rotation, z, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET page_id = excluded.page_id, file_path = excluded.file_path, x = excluded.x, y = excluded.y,
+         width = excluded.width, height = excluded.height, rotation = excluded.rotation, z = excluded.z, updated_at = excluded.updated_at`,
+      [img.id, target.pageId, img.file, img.x, img.y, Math.max(0.01, img.width), Math.max(0.01, img.height), img.rotation, img.z, now, now],
+    );
+    await touch(db, target);
+  },
+
+  /** Removes the image from the page. The file stays until no page refers to it (see unusedImageFiles). */
+  async removeImage(db: SqlDatabase, target: InkTarget, id: ID): Promise<void> {
+    if (target.kind !== 'notebook') return;
+    await db.runAsync('DELETE FROM page_images WHERE id = ?', [id]);
+    await touch(db, target);
+  },
+
+  /** Of the given stored image files, the ones no page refers to any more. */
+  async unusedImageFiles(db: SqlDatabase, files: readonly string[]): Promise<string[]> {
+    if (!files.length) return [];
+    const used = new Set(
+      (await db.getAllAsync<{ file_path: string }>('SELECT DISTINCT file_path FROM page_images')).map((r) => r.file_path),
+    );
+    return files.filter((f) => !used.has(f));
   },
 
   async removeText(db: SqlDatabase, target: InkTarget, id: ID): Promise<void> {

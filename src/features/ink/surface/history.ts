@@ -1,18 +1,19 @@
-import type { InkStroke, TextElement } from '../types';
+import type { ImageElement, InkStroke, TextElement } from '../types';
 
 /**
  * One undoable change on one page. Every editing action is expressed as
  * "these strokes left, these strokes arrived" (an update keeps ids), or as a
- * text element changing from `before` to `after`.
+ * text element (or image) changing from `before` to `after`.
  */
 export type HistoryOp =
   | { kind: 'ink'; pageKey: string; removed: InkStroke[]; added: InkStroke[] }
   | { kind: 'text'; pageKey: string; before: TextElement | null; after: TextElement | null }
+  | { kind: 'image'; pageKey: string; before: ImageElement | null; after: ImageElement | null }
   | { kind: 'batch'; ops: HistoryOp[] };
 
 export function invert(op: HistoryOp): HistoryOp {
   if (op.kind === 'ink') return { ...op, removed: op.added, added: op.removed };
-  if (op.kind === 'text') return { ...op, before: op.after, after: op.before };
+  if (op.kind === 'text' || op.kind === 'image') return { ...op, before: op.after, after: op.before } as HistoryOp;
   return { kind: 'batch', ops: op.ops.slice().reverse().map(invert) };
 }
 
@@ -23,7 +24,7 @@ export function flatten(op: HistoryOp): Exclude<HistoryOp, { kind: 'batch' }>[] 
 
 function isEmpty(op: HistoryOp): boolean {
   if (op.kind === 'ink') return !op.added.length && !op.removed.length;
-  if (op.kind === 'text') return op.before === null && op.after === null;
+  if (op.kind === 'text' || op.kind === 'image') return op.before === null && op.after === null;
   return op.ops.every(isEmpty);
 }
 
@@ -48,6 +49,13 @@ export function applyInk(strokes: readonly InkStroke[], removed: readonly InkStr
 export function applyText(texts: readonly TextElement[], before: TextElement | null, after: TextElement | null): TextElement[] {
   const id = (after ?? before)?.id;
   const rest = texts.filter((t) => t.id !== id);
+  return after ? [...rest, after].sort((a, b) => a.z - b.z) : rest;
+}
+
+/** Same as applyText for images: replace by id, keep z order. */
+export function applyImage(images: readonly ImageElement[], before: ImageElement | null, after: ImageElement | null): ImageElement[] {
+  const id = (after ?? before)?.id;
+  const rest = images.filter((i) => i.id !== id);
   return after ? [...rest, after].sort((a, b) => a.z - b.z) : rest;
 }
 

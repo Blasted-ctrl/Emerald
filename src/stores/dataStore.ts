@@ -22,6 +22,8 @@ export type Table =
   | 'progress'
   | 'recall'
   | 'knowledge'
+  /** Note links, page bookmarks and recently closed notes. */
+  | 'links'
   | 'settings';
 
 type DataState = {
@@ -46,6 +48,7 @@ const zero = (): Record<Table, number> => ({
   progress: 0,
   recall: 0,
   knowledge: 0,
+  links: 0,
   settings: 0,
 });
 

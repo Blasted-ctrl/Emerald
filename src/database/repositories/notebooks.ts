@@ -254,6 +254,15 @@ export const notebooksRepo = {
           [createId(now), newId, now, now, e.id],
         );
       }
+      // Images share the stored file; it is only deleted once no page uses it.
+      const images = await db.getAllAsync<{ id: string }>('SELECT id FROM page_images WHERE page_id = ?', [pageId]);
+      for (const img of images) {
+        await db.runAsync(
+          `INSERT INTO page_images (id, page_id, file_path, x, y, width, height, rotation, z, created_at, updated_at)
+           SELECT ?, ?, file_path, x, y, width, height, rotation, z, ?, ? FROM page_images WHERE id = ?`,
+          [createId(now), newId, now, now, img.id],
+        );
+      }
     });
     return newId;
   },

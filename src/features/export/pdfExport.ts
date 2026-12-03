@@ -1,4 +1,4 @@
-import { BlendMode, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from '@pdfme/pdf-lib';
+import { BlendMode, PDFDocument, radians, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from '@pdfme/pdf-lib';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
@@ -9,9 +9,10 @@ import { inkRepo } from '@/database/repositories/ink';
 import type { NotebookPage, NotebookSummary } from '@/database/repositories/notebooks';
 import { documentUri } from '@/services/documents';
 
+import { imageUri } from '../ink/imageFiles';
 import { strokeOutline } from '../ink/outline';
 import { PAPER_COLORS, paperGeometry } from '../ink/paper';
-import { PAGE_WIDTH, type InkStroke, type TextElement } from '../ink/types';
+import { PAGE_WIDTH, type ImageElement, type InkStroke, type TextElement } from '../ink/types';
 
 /** A4 in PDF points. */
 const A4_PT = { width: 595.28, height: 841.89 };
@@ -89,6 +90,60 @@ function drawTexts(page: PDFPage, texts: readonly TextElement[], font: PDFFont, 
   }
 }
 
+/**
+ * Where an image lands in PDF space. Page units grow downward and rotation is
+ * clockwise on screen; PDF grows upward, rotates counter-clockwise and pivots
+ * drawImage about the image's bottom-left corner, so that corner is found by
+ * rotating it about the image centre.
+ */
+export function imagePlacement(
+  img: Pick<ImageElement, 'x' | 'y' | 'width' | 'height' | 'rotation'>,
+  box: Box,
+  k: number,
+) {
+  const w = img.width * k;
+  const h = img.height * k;
+  const cx = box.x + (img.x + img.width / 2) * k;
+  const cy = box.y + box.height - (img.y + img.height / 2) * k;
+  const angle = -img.rotation;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return {
+    x: cx + (-w / 2) * cos - (-h / 2) * sin,
+    y: cy + (-w / 2) * sin + (-h / 2) * cos,
+    width: w,
+    height: h,
+    angle,
+  };
+}
+
+async function embedImages(pdf: PDFDocument, images: readonly ImageElement[], cache: Map<string, PDFImage | null>) {
+  for (const img of images) {
+    if (cache.has(img.file)) continue;
+    try {
+      const file = new File(imageUri(img.file));
+      if (!file.exists) {
+        cache.set(img.file, null);
+        continue;
+      }
+      const bytes = await file.bytes();
+      cache.set(img.file, /\.png$/i.test(img.file) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes));
+    } catch {
+      // A missing or unreadable image is left out rather than failing the export.
+      cache.set(img.file, null);
+    }
+  }
+}
+
+function drawImages(page: PDFPage, images: readonly ImageElement[], cache: Map<string, PDFImage | null>, box: Box, k: number) {
+  for (const img of [...images].sort((a, b) => a.z - b.z)) {
+    const embedded = cache.get(img.file);
+    if (!embedded) continue;
+    const p = imagePlacement(img, box, k);
+    page.drawImage(embedded, { x: p.x, y: p.y, width: p.width, height: p.height, rotate: radians(p.angle) });
+  }
+}
+
 function drawPaperLines(page: PDFPage, template: NotebookPage['template'], box: Box, k: number, heightUnits: number) {
   const g = paperGeometry(template, PAGE_WIDTH, heightUnits);
   const top = box.y + box.height;
@@ -140,12 +195,17 @@ export async function exportNotebookPdf(notebook: NotebookSummary, pages: readon
   pdf.setTitle(notebook.title);
   pdf.setCreator('Emerald');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const images = new Map<string, PDFImage | null>();
   for (const p of pages) {
     const ink = await inkRepo.load(db(), { kind: 'notebook', pageId: p.id });
     const k = A4_PT.width / p.width;
     const box = { x: 0, y: 0, width: A4_PT.width, height: p.height * k };
     const page = pdf.addPage([box.width, box.height]);
     drawPaperLines(page, p.template, box, k, p.height);
+    if (ink.images.length) {
+      await embedImages(pdf, ink.images, images);
+      drawImages(page, ink.images, images, box, k);
+    }
     drawInk(page, ink.strokes, box, k);
     drawTexts(page, ink.texts, font, box, k);
   }

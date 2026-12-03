@@ -403,6 +403,11 @@ export const notesLibraryRepo = {
            SELECT ? || lower(hex(randomblob(6))), ?, kind, data, z, ?, ? FROM page_elements WHERE page_id = ?`,
           [prefix, pageId, now, now, p.id],
         );
+        await db.runAsync(
+          `INSERT INTO page_images (id, page_id, file_path, x, y, width, height, rotation, z, created_at, updated_at)
+           SELECT ? || lower(hex(randomblob(6))), ?, file_path, x, y, width, height, rotation, z, ?, ? FROM page_images WHERE page_id = ?`,
+          [prefix, pageId, now, now, p.id],
+        );
       }
       await db.runAsync('INSERT INTO notebook_tags (notebook_id, tag_id) SELECT ?, tag_id FROM notebook_tags WHERE notebook_id = ?', [
         newId,

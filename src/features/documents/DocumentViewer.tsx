@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Bookmark, BookmarkCheck, Columns2, FileDown, PanelRight, PenLine, Search, Settings2 } from 'lucide-react-native';
+import { Bookmark, BookmarkCheck, Columns2, FileDown, Link2, PanelRight, PenLine, Search, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, StyleSheet, TextInput, View } from 'react-native';
 
 import { IconButton, PressableScale, SegmentedControl, Text } from '@/components/ui';
 import { db } from '@/database/client';
 import { documentsRepo, searchPageText, type DocumentSummary } from '@/database/repositories/documents';
+import { noteLinksRepo, type ResolvedLink } from '@/database/repositories/noteLinks';
 import { exportAnnotatedPdf } from '@/features/export/pdfExport';
 import { useLayout } from '@/hooks/useLayout';
 import { useQuery } from '@/hooks/useQuery';
@@ -22,7 +23,16 @@ import { PAGE_WIDTH } from '../ink/types';
 
 type PanelTab = 'pages' | 'bookmarks' | 'search';
 
-export function DocumentViewer({ documentId, embedded }: { documentId: string; embedded?: boolean }) {
+export function DocumentViewer({
+  documentId,
+  embedded,
+  initialPage,
+}: {
+  documentId: string;
+  embedded?: boolean;
+  /** 0-based page to open at (from a link); otherwise the last page read. */
+  initialPage?: number;
+}) {
   const { colors } = useTheme();
   const router = useRouter();
   const { isTablet } = useLayout();
@@ -34,6 +44,7 @@ export function DocumentViewer({ documentId, embedded }: { documentId: string; e
 
   const docQ = useQuery(() => documentsRepo.get(db(), documentId), ['documents'], [documentId]);
   const bookmarks = useQuery(() => documentsRepo.listBookmarks(db(), documentId), ['documents'], [documentId]);
+  const backlinks = useQuery(() => noteLinksRepo.backlinksToDocument(db(), documentId), ['links', 'notebooks'], [documentId]);
   const doc = docQ.data;
 
   const specs = useMemo<SurfacePageSpec[]>(
@@ -129,6 +140,8 @@ export function DocumentViewer({ documentId, embedded }: { documentId: string; e
             onRedo={() => surface.current?.redo()}
             onDeleteSelection={() => surface.current?.deleteSelection()}
             onRecolorSelection={(c) => surface.current?.recolorSelection(c)}
+            onDuplicateSelection={() => surface.current?.duplicateSelection()}
+            onRotateSelection={() => surface.current?.rotateSelection(Math.PI / 2)}
           />
         </View>
       ) : null}
@@ -138,7 +151,7 @@ export function DocumentViewer({ documentId, embedded }: { documentId: string; e
             ref={surface}
             pages={specs}
             readOnly={!annotating}
-            initialPage={Math.min(doc.lastPage, Math.max(0, doc.pageCount - 1))}
+            initialPage={Math.min(initialPage ?? doc.lastPage, Math.max(0, doc.pageCount - 1))}
             loadBackground={loadBackground}
             onStateChange={setState}
           />
@@ -156,6 +169,8 @@ export function DocumentViewer({ documentId, embedded }: { documentId: string; e
             onTab={setPanel}
             current={currentPage}
             bookmarks={bookmarks.data ?? []}
+            backlinks={backlinks.data ?? []}
+            onOpenBacklink={(l) => router.push(`/notebook/${l.sourceNotebookId}?page=${l.sourcePageIndex}`)}
             onGo={(i) => {
               surface.current?.scrollToPage(i);
               if (!isTablet) setPanel(null);
@@ -174,6 +189,8 @@ function SidePanel({
   onTab,
   current,
   bookmarks,
+  backlinks,
+  onOpenBacklink,
   onGo,
   overlay,
 }: {
@@ -182,6 +199,8 @@ function SidePanel({
   onTab: (t: PanelTab) => void;
   current: number;
   bookmarks: { pageIndex: number; label: string }[];
+  backlinks: ResolvedLink[];
+  onOpenBacklink: (link: ResolvedLink) => void;
   onGo: (index: number) => void;
   overlay: boolean;
 }) {
@@ -230,6 +249,36 @@ function SidePanel({
               Bookmark a page with the bookmark button in the header.
             </Text>
           )}
+          {backlinks.filter((l) => !l.sourceTrashed).length ? (
+            <View style={{ marginTop: space[4], gap: space[1] }}>
+              <Text variant="caption" tone="muted">
+                Linked from
+              </Text>
+              {backlinks
+                .filter((l) => !l.sourceTrashed)
+                .map((l) => (
+                  <PressableScale
+                    key={l.id}
+                    static
+                    accessibilityRole="button"
+                    accessibilityLabel={`${l.sourceTitle}, page ${l.sourcePageIndex + 1}`}
+                    onPress={() => onOpenBacklink(l)}
+                    style={styles.listRow}
+                  >
+                    <Link2 size={16} color={colors.textSecondary} strokeWidth={1.75} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="body" numberOfLines={1}>
+                        {l.sourceTitle}
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        Page {l.sourcePageIndex + 1}
+                        {l.targetPageIndex != null ? ` · links to page ${l.targetPageIndex + 1}` : ''}
+                      </Text>
+                    </View>
+                  </PressableScale>
+                ))}
+            </View>
+          ) : null}
         </View>
       ) : (
         <SearchPanel doc={doc} onGo={onGo} />

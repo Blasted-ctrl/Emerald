@@ -1,10 +1,11 @@
 import { BlendMode, PaintStyle, Skia, StrokeCap, type SkCanvas, type SkPaint, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 
+import { decodedImage, imageFailed } from './images';
 import { strokeOutline } from './outline';
 import type { PaperTone } from '@/types/models';
 
 import { PAPER_TONES, paperGeometry } from './paper';
-import type { InkStroke, InkTool, PaperTemplate, TextElement } from './types';
+import type { ImageElement, InkStroke, InkTool, PaperTemplate, TextElement } from './types';
 
 /**
  * Turns an outline polygon into a smooth closed path by drawing quadratic
@@ -74,11 +75,66 @@ export function drawStrokes(canvas: SkCanvas, strokes: readonly InkStroke[]): vo
   }
 }
 
-export function recordStrokes(strokes: readonly InkStroke[], width: number, height: number): SkPicture {
+export function recordStrokes(
+  strokes: readonly InkStroke[],
+  width: number,
+  height: number,
+  images: readonly ImageElement[] = [],
+): SkPicture {
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, width, height));
+  if (images.length) drawImages(canvas, images);
   drawStrokes(canvas, strokes);
   return recorder.finishRecordingAsPicture();
+}
+
+let imagePaint: SkPaint | null = null;
+let placeholderFill: SkPaint | null = null;
+let placeholderLine: SkPaint | null = null;
+
+/**
+ * Draws page images (under the ink). An image that is still loading, or
+ * whose file is missing, shows as a quiet placeholder of the same size, so
+ * the layout never jumps and a missing file is visible rather than silent.
+ */
+export function drawImages(canvas: SkCanvas, images: readonly ImageElement[]): void {
+  imagePaint ??= (() => {
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    return p;
+  })();
+  for (const img of images) {
+    const cx = img.x + img.width / 2;
+    const cy = img.y + img.height / 2;
+    canvas.save();
+    if (img.rotation) canvas.rotate((img.rotation * 180) / Math.PI, cx, cy);
+    const dest = Skia.XYWHRect(img.x, img.y, img.width, img.height);
+    const decoded = decodedImage(img.file);
+    if (decoded) {
+      canvas.drawImageRect(decoded, Skia.XYWHRect(0, 0, decoded.width(), decoded.height()), dest, imagePaint);
+    } else {
+      placeholderFill ??= (() => {
+        const p = Skia.Paint();
+        p.setColor(Skia.Color('rgba(120,130,140,0.12)'));
+        return p;
+      })();
+      placeholderLine ??= (() => {
+        const p = Skia.Paint();
+        p.setAntiAlias(true);
+        p.setStyle(PaintStyle.Stroke);
+        p.setStrokeWidth(1.5);
+        p.setColor(Skia.Color('rgba(80,90,100,0.45)'));
+        return p;
+      })();
+      canvas.drawRect(dest, placeholderFill);
+      canvas.drawRect(dest, placeholderLine);
+      if (imageFailed(img.file)) {
+        canvas.drawLine(img.x, img.y, img.x + img.width, img.y + img.height, placeholderLine);
+        canvas.drawLine(img.x + img.width, img.y, img.x, img.y + img.height, placeholderLine);
+      }
+    }
+    canvas.restore();
+  }
 }
 
 export function drawPaper(

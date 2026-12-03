@@ -224,3 +224,78 @@ export function isNearlyStraight(points: readonly number[], tolerance = 6): bool
   }
   return true;
 }
+
+/** Rotates flat [x, y, p, ...] points by `angle` radians (clockwise on screen) about (cx, cy); pressure untouched. */
+export function rotatePoints(points: readonly number[], angle: number, cx: number, cy: number): number[] {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const out = new Array<number>(points.length);
+  for (let i = 0; i < points.length; i += 3) {
+    const dx = points[i]! - cx;
+    const dy = points[i + 1]! - cy;
+    out[i] = cx + dx * cos - dy * sin;
+    out[i + 1] = cy + dx * sin + dy * cos;
+    out[i + 2] = points[i + 2]!;
+  }
+  return out;
+}
+
+/** Rotates one point about (cx, cy). */
+export function rotatePoint(x: number, y: number, angle: number, cx: number, cy: number): [number, number] {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = x - cx;
+  const dy = y - cy;
+  return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
+}
+
+type Box = { x: number; y: number; width: number; height: number; rotation: number };
+
+/** Corners of a (possibly rotated) box, flat [x, y, ...] clockwise from the top left. */
+export function boxCorners(b: Box): number[] {
+  const cx = b.x + b.width / 2;
+  const cy = b.y + b.height / 2;
+  const out: number[] = [];
+  for (const [x, y] of [
+    [b.x, b.y],
+    [b.x + b.width, b.y],
+    [b.x + b.width, b.y + b.height],
+    [b.x, b.y + b.height],
+  ] as const) {
+    const [rx, ry] = b.rotation ? rotatePoint(x, y, b.rotation, cx, cy) : [x, y];
+    out.push(rx, ry);
+  }
+  return out;
+}
+
+/** Axis-aligned bounds of a (possibly rotated) box. */
+export function boxBBox(b: Box): BBox {
+  const c = boxCorners(b);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < c.length; i += 2) {
+    minX = Math.min(minX, c[i]!);
+    maxX = Math.max(maxX, c[i]!);
+    minY = Math.min(minY, c[i + 1]!);
+    maxY = Math.max(maxY, c[i + 1]!);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** True when (x, y) lies inside a (possibly rotated) box. */
+export function boxContains(b: Box, x: number, y: number): boolean {
+  const cx = b.x + b.width / 2;
+  const cy = b.y + b.height / 2;
+  const [lx, ly] = b.rotation ? rotatePoint(x, y, -b.rotation, cx, cy) : [x, y];
+  return lx >= b.x && lx <= b.x + b.width && ly >= b.y && ly <= b.y + b.height;
+}
+
+/** Normalises an angle to (-π, π]. */
+export function normalizeAngle(a: number): number {
+  let r = a % (Math.PI * 2);
+  if (r <= -Math.PI) r += Math.PI * 2;
+  if (r > Math.PI) r -= Math.PI * 2;
+  return r;
+}

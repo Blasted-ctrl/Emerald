@@ -2,25 +2,44 @@ import { useRouter } from 'expo-router';
 import {
   ArrowDown,
   ArrowUp,
+  Bookmark,
+  Camera,
   Columns2,
   Copy,
   EyeOff,
   FileDown,
+  FolderOpen,
+  ImagePlus,
+  Images,
+  Link2,
   PanelRight,
+  Pencil,
   Plus,
   Settings2,
   Trash,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { FlatList, Linking, StyleSheet, View } from 'react-native';
 
 import { IconButton, PressableScale, Text } from '@/components/ui';
 import { db } from '@/database/client';
+import { closedNotesRepo } from '@/database/repositories/closedNotes';
+import {
+  normalizeUrl,
+  noteLinksRepo,
+  type LinkRegion,
+  type ResolvedLink,
+} from '@/database/repositories/noteLinks';
 import {
   notebooksRepo,
   type NotebookPage,
   type NotebookSummary,
 } from '@/database/repositories/notebooks';
+import {
+  outlineLabel,
+  pageBookmarksRepo,
+  type PageBookmark,
+} from '@/database/repositories/pageBookmarks';
 import { recallRepo } from '@/database/repositories/recall';
 import { exportNotebookPdf } from '@/features/export/pdfExport';
 import { useLayout } from '@/hooks/useLayout';
@@ -29,9 +48,10 @@ import { useQuery } from '@/hooks/useQuery';
 import { mutate } from '@/stores/dataStore';
 import { confirm, showError, showToast } from '@/stores/overlayStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space } from '@/theme/tokens';
+import { iconStroke, radius, space } from '@/theme/tokens';
 
 import { EditorHeader } from '../editor/EditorHeader';
+import { importImage, pickImage, type ImageSource } from '../ink/imageImport';
 import { InkToolbar } from '../ink/InkToolbar';
 import {
   InkSurface,
@@ -48,6 +68,8 @@ import {
   RecallLayer,
   RecallRateBar,
 } from '../recall/RecallLayer';
+import { EditorOverlayHost, type EditorOverlay } from './editor/EditorOverlays';
+import { LinkLayer, linkHotspots } from './editor/LinkLayer';
 import { PagePreview } from './PaperPreview';
 
 type Props = {
@@ -56,15 +78,20 @@ type Props = {
   embedded?: boolean;
   /** Open straight into recall practice (from the Flashcards due list). */
   startInRecall?: boolean;
+  /** Page to open at. Without one the editor returns to the page it was last closed on. */
   initialPage?: number;
 };
 
+/** Padding around a lasso selection when it becomes a link region. */
+const LINK_PAD = 6;
+
 /** Full notebook editor: header, tools, the page surface and the page panel. */
-export function NotebookEditor({ notebookId, embedded, startInRecall, initialPage = 0 }: Props) {
+export function NotebookEditor({ notebookId, embedded, startInRecall, initialPage }: Props) {
   const router = useRouter();
   const { colors } = useTheme();
   const { isTablet } = useLayout();
   const surface = useRef<InkSurfaceHandle>(null);
+  const imageButton = useRef<ComponentRef<typeof View>>(null);
   const [state, setState] = useState<InkSurfaceState>({
     canUndo: false,
     canRedo: false,
@@ -74,9 +101,11 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   });
   const [panelOpen, setPanelOpen] = useState(isTablet && !embedded);
   const [exporting, setExporting] = useState(false);
+  const [inserting, setInserting] = useState(false);
   const [practising, setPractising] = useState(!!startInRecall);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [active, setActive] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<EditorOverlay | null>(null);
   // Due state only matters while practising; tick once a minute then.
   const now = useNow(60_000, practising);
 
@@ -95,6 +124,15 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     [notebookId],
   );
   const pages = pagesQ.data;
+  // Read once: the surface only uses its initial page when it mounts.
+  const startPageQ = useQuery(
+    () =>
+      initialPage != null
+        ? Promise.resolve(initialPage)
+        : closedNotesRepo.lastPage(db(), notebookId),
+    [],
+    [notebookId, initialPage],
+  );
   const coversQ = useQuery(
     () => recallRepo.forNotebook(db(), notebookId),
     ['recall'],
@@ -106,6 +144,47 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     for (const c of covers) m.set(c.pageId, [...(m.get(c.pageId) ?? []), c]);
     return m;
   }, [covers]);
+  const linksQ = useQuery(
+    async () => {
+      const [outgoing, backlinks] = await Promise.all([
+        noteLinksRepo.outgoing(db(), notebookId),
+        noteLinksRepo.backlinksToNotebook(db(), notebookId),
+      ]);
+      return { outgoing, backlinks };
+    },
+    ['links', 'notebooks', 'documents'],
+    [notebookId],
+  );
+  const bookmarksQ = useQuery(
+    () => pageBookmarksRepo.forNotebook(db(), notebookId),
+    ['links', 'notebooks'],
+    [notebookId],
+  );
+
+  const linkLayout = useMemo(() => {
+    const list = pages ?? [];
+    return linkHotspots(
+      linksQ.data?.outgoing ?? [],
+      new Map(list.map((p, i) => [p.id, i])),
+      list.map((p) => p.width),
+    );
+  }, [pages, linksQ.data]);
+
+  // Remember the page this notebook was left on, for "Recently closed" and for reopening.
+  const lastPage = useRef(-1);
+  useEffect(() => {
+    lastPage.current = state.currentPage;
+  }, [state.currentPage]);
+  useEffect(
+    () => () => {
+      const page = lastPage.current;
+      if (page < 0) return;
+      mutate(['links'], () => closedNotesRepo.record(db(), notebookId, page)).catch(() => {
+        // The notebook may have been deleted while open; nothing to remember then.
+      });
+    },
+    [notebookId],
+  );
 
   const onPageTap = useCallback(
     (index: number, x: number, y: number) => {
@@ -122,11 +201,65 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     (i: number) => {
       const page = pagesQ.data?.[i];
       const list = page ? coversByPage.get(page.id) : undefined;
-      return list?.length ? (
-        <RecallLayer covers={list} practising={practising} revealed={revealed} now={now} />
-      ) : null;
+      // Links stay out of the way during practice so a tap always reveals.
+      const links = practising ? undefined : linkLayout.byPage.get(i);
+      if (!list?.length && !links?.length) return null;
+      return (
+        <>
+          {list?.length ? (
+            <RecallLayer covers={list} practising={practising} revealed={revealed} now={now} />
+          ) : null}
+          {links?.length ? <LinkLayer items={links} /> : null}
+        </>
+      );
     },
-    [pagesQ.data, coversByPage, practising, revealed, now],
+    [pagesQ.data, coversByPage, practising, revealed, now, linkLayout],
+  );
+
+  const openLink = useCallback(
+    (link: ResolvedLink, fromBacklink: boolean) => {
+      if (fromBacklink) {
+        if (link.sourceNotebookId === notebookId) surface.current?.scrollToPage(link.sourcePageIndex);
+        else router.push(`/notebook/${link.sourceNotebookId}?page=${link.sourcePageIndex}`);
+        return;
+      }
+      if (link.missing) {
+        showToast({ message: 'What this linked to no longer exists' });
+        return;
+      }
+      const t = link.target;
+      if (t.kind === 'url') {
+        const url = normalizeUrl(t.url);
+        if (url) Linking.openURL(url).catch((e) => showError(e, "Couldn't open the link"));
+        return;
+      }
+      if (t.kind === 'document') {
+        router.push(
+          link.targetPageIndex != null
+            ? `/document/${t.id}?page=${link.targetPageIndex}`
+            : `/document/${t.id}`,
+        );
+        return;
+      }
+      const target = link.targetNotebookId;
+      if (!target) return;
+      const page = t.kind === 'page' ? (link.targetPageIndex ?? 0) : null;
+      if (target === notebookId) {
+        if (page != null) surface.current?.scrollToPage(page);
+        return;
+      }
+      router.push(page != null ? `/notebook/${target}?page=${page}` : `/notebook/${target}`);
+    },
+    [notebookId, router],
+  );
+
+  const outgoingLinks = linksQ.data?.outgoing;
+  const onHotspotTap = useCallback(
+    (id: string) => {
+      const link = outgoingLinks?.find((l) => l.id === id);
+      if (link) openLink(link, false);
+    },
+    [outgoingLinks, openLink],
   );
 
   const specs = useMemo<SurfacePageSpec[]>(
@@ -142,7 +275,7 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   );
 
   const nb = notebook.data;
-  if (notebook.loading || !pages)
+  if (notebook.loading || !pages || startPageQ.data == null)
     return <View style={{ flex: 1, backgroundColor: colors.chrome }} />;
   if (!nb) {
     return (
@@ -155,6 +288,8 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   const current = pages[state.currentPage];
   const activeCover = practising && active ? covers.find((c) => c.id === active) : undefined;
   const dueCount = covers.filter((c) => isDue(c, now)).length;
+  const bookmarks = bookmarksQ.data ?? [];
+  const startPage = Math.min(Math.max(0, startPageQ.data), Math.max(0, pages.length - 1));
 
   const togglePractice = () => {
     surface.current?.clearSelection();
@@ -233,6 +368,95 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     }
   };
 
+  const insertImageFrom = async (source: ImageSource) => {
+    setInserting(true);
+    try {
+      const picked = await pickImage(source);
+      if (!picked) return;
+      const image = await importImage(picked.uri, picked.mimeType);
+      if (!surface.current?.insertImage(image.file, image.width, image.height)) {
+        showToast({ message: "Couldn't place the image. Scroll to a page and try again." });
+      }
+    } catch (e) {
+      showError(e, "Couldn't insert the image");
+    } finally {
+      setInserting(false);
+    }
+  };
+
+  const openImageMenu = () => {
+    imageButton.current?.measureInWindow((x, y, width, height) =>
+      setDialog({
+        type: 'menu',
+        anchor: { x, y, width, height },
+        entries: [
+          { key: 'library', label: 'From photos', icon: Images, onPress: () => insertImageFrom('library') },
+          { key: 'camera', label: 'Take a photo', icon: Camera, onPress: () => insertImageFrom('camera') },
+          { key: 'files', label: 'From files', icon: FolderOpen, onPress: () => insertImageFrom('files') },
+        ],
+      }),
+    );
+  };
+
+  const openLinkDialog = (pageId: string, region: LinkRegion | null) =>
+    setDialog({
+      type: 'link',
+      notebookId,
+      title: region ? 'Link the selection' : 'Link this page',
+      onSubmit: async (target, label) => {
+        await mutate(['links'], () =>
+          noteLinksRepo.create(db(), {
+            sourceNotebookId: notebookId,
+            sourcePageId: pageId,
+            region,
+            target,
+            label,
+          }),
+        );
+        if (region) surface.current?.clearSelection();
+        showToast({ message: 'Link added. Tap its badge to follow it.' });
+      },
+    });
+
+  const linkSelection = () => {
+    const sel = surface.current?.selectionBounds();
+    const page = sel ? pages[sel.pageIndex] : undefined;
+    if (!sel || !page) return;
+    const { minX, minY, maxX, maxY } = sel.bbox;
+    const x = Math.max(0, minX - LINK_PAD);
+    const y = Math.max(0, minY - LINK_PAD);
+    openLinkDialog(page.id, {
+      x,
+      y,
+      width: Math.max(1, Math.min(page.width, maxX + LINK_PAD) - x),
+      height: Math.max(1, Math.min(page.height, maxY + LINK_PAD) - y),
+    });
+  };
+
+  const showLinks = () =>
+    setDialog({
+      type: 'links',
+      outgoing: linksQ.data?.outgoing ?? [],
+      backlinks: linksQ.data?.backlinks ?? [],
+      onOpen: openLink,
+      onRemove: (l) => mutate(['links'], () => noteLinksRepo.remove(db(), l.id)),
+      onAddPageLink: () => {
+        if (current) openLinkDialog(current.id, null);
+      },
+    });
+
+  const renameBookmark = (b: PageBookmark) =>
+    setDialog({
+      type: 'prompt',
+      title: 'Bookmark title',
+      label: 'Title',
+      initial: b.title,
+      placeholder: `Page ${b.pageIndex + 1}`,
+      confirmLabel: 'Save',
+      allowEmpty: true,
+      onSubmit: (title) => mutate(['links'], () => pageBookmarksRepo.set(db(), b.pageId, title)),
+    });
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.chrome }}>
       <EditorHeader
@@ -254,6 +478,14 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
               onPress={addPage}
               disabled={practising}
             />
+            <View ref={imageButton} collapsable={false}>
+              <IconButton
+                icon={ImagePlus}
+                label="Insert image"
+                onPress={openImageMenu}
+                disabled={practising || inserting}
+              />
+            </View>
             <IconButton
               icon={FileDown}
               label="Export as PDF"
@@ -299,6 +531,9 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             onRedo={() => surface.current?.redo()}
             onDeleteSelection={() => surface.current?.deleteSelection()}
             onRecolorSelection={(c) => surface.current?.recolorSelection(c)}
+            onDuplicateSelection={() => surface.current?.duplicateSelection()}
+            onRotateSelection={() => surface.current?.rotateSelection(Math.PI / 2)}
+            onLinkSelection={linkSelection}
             onCoverSelection={coverSelection}
           />
         </View>
@@ -308,11 +543,13 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
           <InkSurface
             ref={surface}
             pages={specs}
-            initialPage={initialPage}
+            initialPage={startPage}
             readOnly={practising}
             onStateChange={setState}
-            overlay={covers.length ? overlay : undefined}
+            overlay={covers.length || linkLayout.hotspots.length ? overlay : undefined}
             onPageTap={onPageTap}
+            hotspots={practising ? undefined : linkLayout.hotspots}
+            onHotspotTap={onHotspotTap}
           />
           {activeCover ? (
             <RecallRateBar
@@ -329,10 +566,15 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             current={state.currentPage}
             surface={surface}
             overlay={!isTablet}
+            bookmarks={bookmarks}
+            linkCount={(linksQ.data?.outgoing.length ?? 0) + (linksQ.data?.backlinks.length ?? 0)}
+            onShowLinks={showLinks}
+            onRenameBookmark={renameBookmark}
             onClose={() => setPanelOpen(false)}
           />
         ) : null}
       </View>
+      <EditorOverlayHost overlay={dialog} onClose={() => setDialog(null)} />
     </View>
   );
 }
@@ -343,6 +585,10 @@ function PagePanel({
   current,
   surface,
   overlay,
+  bookmarks,
+  linkCount,
+  onShowLinks,
+  onRenameBookmark,
   onClose,
 }: {
   pages: NotebookPage[];
@@ -350,15 +596,26 @@ function PagePanel({
   current: number;
   surface: React.RefObject<InkSurfaceHandle | null>;
   overlay: boolean;
+  bookmarks: readonly PageBookmark[];
+  linkCount: number;
+  onShowLinks: () => void;
+  onRenameBookmark: (b: PageBookmark) => void;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
   const page = pages[current];
+  const marked = useMemo(() => new Map(bookmarks.map((b) => [b.pageId, b])), [bookmarks]);
+  const bookmark = page ? marked.get(page.id) : undefined;
 
   const run = (fn: () => Promise<unknown>, after?: () => void) =>
     mutate(['notebooks'], fn)
       .then(() => after && requestAnimationFrame(after))
       .catch(showError);
+
+  const goTo = (index: number) => {
+    surface.current?.scrollToPage(index);
+    if (overlay) onClose();
+  };
 
   return (
     <View
@@ -374,22 +631,62 @@ function PagePanel({
         contentContainerStyle={{ padding: space[3], gap: space[3] }}
         initialNumToRender={8}
         windowSize={5}
+        ListHeaderComponent={
+          bookmarks.length ? (
+            <View
+              accessibilityRole="list"
+              accessibilityLabel="Outline"
+              style={[styles.outline, { borderBottomColor: colors.hairline }]}
+            >
+              <Text variant="caption" tone="muted">
+                Outline
+              </Text>
+              {bookmarks.map((b) => (
+                <PressableScale
+                  key={b.pageId}
+                  static
+                  accessibilityRole="button"
+                  accessibilityLabel={`${outlineLabel(b)}, page ${b.pageIndex + 1}`}
+                  onPress={() => goTo(b.pageIndex)}
+                  style={({ pressed }) => [
+                    styles.outlineRow,
+                    { backgroundColor: pressed ? colors.raised : 'transparent' },
+                  ]}
+                >
+                  <Text
+                    variant="small"
+                    tone={b.pageIndex === current ? 'accent' : 'primary'}
+                    numberOfLines={1}
+                    style={{ flex: 1 }}
+                  >
+                    {outlineLabel(b)}
+                  </Text>
+                  <Text variant="mono" tone="muted">
+                    {b.pageIndex + 1}
+                  </Text>
+                </PressableScale>
+              ))}
+            </View>
+          ) : undefined
+        }
         renderItem={({ item, index }) => (
           <PressableScale
             static
             accessibilityRole="button"
-            accessibilityLabel={`Page ${index + 1}`}
+            accessibilityLabel={`Page ${index + 1}${marked.has(item.id) ? ', bookmarked' : ''}`}
             accessibilityState={{ selected: index === current }}
-            onPress={() => {
-              surface.current?.scrollToPage(index);
-              if (overlay) onClose();
-            }}
+            onPress={() => goTo(index)}
             style={styles.thumb}
           >
             <Thumb page={item} surface={surface} selected={index === current} />
-            <Text variant="mono" tone={index === current ? 'accent' : 'muted'}>
-              {index + 1}
-            </Text>
+            <View style={styles.thumbLabel}>
+              {marked.has(item.id) ? (
+                <Bookmark size={12} color={colors.accent} fill={colors.accent} strokeWidth={iconStroke} />
+              ) : null}
+              <Text variant="mono" tone={index === current ? 'accent' : 'muted'}>
+                {index + 1}
+              </Text>
+            </View>
           </PressableScale>
         )}
       />
@@ -451,6 +748,31 @@ function PagePanel({
               }}
             />
           </View>
+          <View style={styles.row}>
+            <IconButton
+              icon={Bookmark}
+              label={bookmark ? 'Remove bookmark' : 'Bookmark this page'}
+              size={36}
+              selected={!!bookmark}
+              onPress={() =>
+                mutate(['links'], () => pageBookmarksRepo.toggle(db(), page.id)).catch(showError)
+              }
+            />
+            <IconButton
+              icon={Pencil}
+              label="Rename bookmark"
+              size={36}
+              disabled={!bookmark}
+              onPress={() => bookmark && onRenameBookmark(bookmark)}
+            />
+            <IconButton
+              icon={Link2}
+              label={linkCount ? `Links (${linkCount})` : 'Links'}
+              size={36}
+              selected={linkCount > 0}
+              onPress={onShowLinks}
+            />
+          </View>
           <View style={styles.templates}>
             {PAPER_TEMPLATES.map((t) => (
               <PressableScale
@@ -501,6 +823,16 @@ const styles = StyleSheet.create({
   panel: { width: 200, borderLeftWidth: StyleSheet.hairlineWidth },
   panelOverlay: { position: 'absolute', right: 0, top: 0, bottom: 0, zIndex: 5 },
   thumb: { alignItems: 'center', gap: space[1] },
+  thumbLabel: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  outline: { gap: 2, paddingBottom: space[3], borderBottomWidth: StyleSheet.hairlineWidth },
+  outlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    minHeight: 36,
+    paddingHorizontal: space[1],
+    borderRadius: radius.sm,
+  },
   pageActions: { borderTopWidth: StyleSheet.hairlineWidth, padding: space[3], gap: space[2] },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   templates: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
