@@ -1,5 +1,4 @@
-| 2.51 | Rewards after a focus session | ✅ | Stop toast shows XP gained (after caps); quest/achievement toasts app-wide || 2.49 | Daily/weekly quests, editable, dismissible, no break punishment | ✅ | Suggested from real material and recent habit; lowering a target lowers its reward; dismiss/restore || 2.48 | Shop of earned cosmetics; no real money, no loot boxes | ✅ | Fixed prices, always available, Facets only || 2.47 | Profile: avatar, banner, title, emblem, accent, achievements | ✅ | Monogram avatar + frames, 7 banners, titles from ranks/major achievements, subjects by course || 2.46 | Ranks Seed→Luminary with original vector emblems | ✅ | Procedural cut-gem emblems, facet count grows with rank || 2.45 | XP (engagement) / mastery (ability) / currency (cosmetics) / rank (milestones) separate; anti-farming caps | ✅ | XP recomputed from sessions, reviews, attempts with daily caps (240 min, 120 reviews, 3 attempts); Facets only from quests/achievements; tests/progress || 2.5 | Reduced motion respected everywhere | ✅ | Reanimated animations follow the system setting by default; press scale and dashboard/flashcard entrances check it explicitly || 2.4 | Original geometric faceted icon (SVG) + adaptive Android icon | ✅ | assets/brand/*.svg (emerald-cut gem, 8 crown facets + table); rendered PNGs; same mark in the sidebar || 2.3 | Palette dark #101412/#191F1C, light #F7F9F7/white; custom accents; independent paper colours | ✅ | 5 accents (contrast-tested ≥4.5:1, tests/theme/contrast.test.ts); paper tones white/ivory/mint/grey || 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | 🟡 | Sidebar regrouped (Home, Notes, Documents · Study · You); "Open on Notes" setting. Lab, Knowledge, Profile join as they are built |# Emerald implementation status
-
+# Emerald implementation status
 This is the single backlog for all four Emerald directives:
 
 | Directive | Covers |
@@ -54,11 +53,11 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG (plus COMPETITIVE_ANALYSIS from D3) | ⬜ | |
-| 2.2 | Information architecture: Home, Notes, Study, Lab, Knowledge, Profile, Settings; option to open straight into Notes | ⬜ | Existing screens are regrouped, nothing is removed |
-| 2.3 | Palette: dark #101412/#191F1C, light #F7F9F7/white, custom accents, independent paper colours | ⬜ | |
-| 2.4 | Original geometric faceted app icon (SVG) and adaptive Android icon | ⬜ | |
-| 2.5 | Reduced motion respected everywhere | ⬜ | |
+| 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG | 🟡 | RESEARCH.md done (63 verified references); the rest follow as their systems land |
+| 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | 🟡 | Sidebar regrouped (Home, Notes, Documents · Study · You); "Open on Notes" setting. Lab, Knowledge, Profile join as they are built |# Emerald implementation status |
+| 2.3 | Palette dark #101412/#191F1C, light #F7F9F7/white; custom accents; independent paper colours | ✅ | 5 accents (contrast-tested ≥4.5:1, tests/theme/contrast.test.ts); paper tones white/ivory/mint/grey |
+| 2.4 | Original geometric faceted icon (SVG) + adaptive Android icon | ✅ | assets/brand/*.svg (emerald-cut gem, 8 crown facets + table); rendered PNGs; same mark in the sidebar |
+| 2.5 | Reduced motion respected everywhere | ✅ | Reanimated animations follow the system setting by default; press scale and dashboard/flashcard entrances check it explicitly |
 
 ### M2 Daily-use notes
 
@@ -123,13 +122,13 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.45 | XP, mastery, currency and rank kept separate, with anti-farming caps | ⬜ | |
-| 2.46 | Ranks Seed to Luminary with original vector emblems | ⬜ | |
-| 2.47 | Profile: avatar, banner, title, emblem, accent, achievements | ⬜ | |
-| 2.48 | Shop of earned cosmetics: no real money, no loot boxes | ⬜ | |
-| 2.49 | Daily and weekly quests, editable and dismissible, no punishment for breaks | ⬜ | |
+| 2.45 | XP (engagement) / mastery (ability) / currency (cosmetics) / rank (milestones) separate; anti-farming caps | ✅ | XP recomputed from sessions, reviews, attempts with daily caps (240 min, 120 reviews, 3 attempts); Facets only from quests/achievements; tests/progress |
+| 2.46 | Ranks Seed→Luminary with original vector emblems | ✅ | Procedural cut-gem emblems, facet count grows with rank |
+| 2.47 | Profile: avatar, banner, title, emblem, accent, achievements | ✅ | Monogram avatar + frames, 7 banners, titles from ranks/major achievements, subjects by course |
+| 2.48 | Shop of earned cosmetics; no real money, no loot boxes | ✅ | Fixed prices, always available, Facets only |
+| 2.49 | Daily/weekly quests, editable, dismissible, no break punishment | ✅ | Suggested from real material and recent habit; lowering a target lowers its reward; dismiss/restore |
 | 2.50 | Configurable Home: greeting, objectives, next challenge, quests | 🟡 | Dashboard exists |
-| 2.51 | Rewards after a focus session | ⬜ | |
+| 2.51 | Rewards after a focus session | ✅ | Stop toast shows XP gained (after caps); quest/achievement toasts app-wide |
 
 ### M7 Refinement
 
@@ -141,7 +140,7 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 3.1 | COMPETITIVE_ANALYSIS.md | ⬜ | |
+| 3.1 | COMPETITIVE_ANALYSIS.md | ✅ | 21 apps; synthesis table mapped to backlog rows; product facts web-checked |
 | 3.2 | Studio: source-linked guides, formula sheets, glossaries, FAQs, mind maps, comparisons; settings; cached; regenerate | 🟡 | Study guides exist |
 | 3.3 | Audio lessons and podcasts: scripts first, then TTS playback with chapters, speed, transcript | ⬜ | Device TTS. Remote TTS needs a key |
 | 3.4 | Lecture Time Machine: recording indicator, timestamped ink, replay, tap ink to seek | ⬜ | ⛔ Microphone behaviour needs the device |
