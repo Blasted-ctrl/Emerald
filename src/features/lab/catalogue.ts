@@ -2,12 +2,13 @@ import { seededInts } from './engines/random';
 import type { Operation } from './engines/structures';
 import type { Variable, Visualization } from './schema';
 
-export type LabGroup = 'maths' | 'engineering' | 'cs';
+export type LabGroup = 'maths' | 'engineering' | 'cs' | 'systems';
 
 export const GROUP_TITLES: Record<LabGroup, string> = {
   maths: 'Maths',
   engineering: 'Engineering',
   cs: 'Computer science',
+  systems: 'Computer systems',
 };
 
 export type CatalogueEntry = {
@@ -138,6 +139,67 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     }),
   },
   {
+    id: 'fourier-series',
+    group: 'maths',
+    title: 'Fourier series',
+    summary: 'Build a square, sawtooth or triangle wave from sines and watch the Gibbs overshoot.',
+    assumptions:
+      'The wave has a period of 1 s and amplitude A (the sawtooth is 2At on (-1/2, 1/2); the triangle peaks at t = 1/4). The partial sum keeps harmonics 1 to N; square and triangle waves have odd harmonics only, so an even N adds nothing. Coefficients are the closed forms, checked against numerical integration over one period. Next to a jump the partial sum overshoots by about 9 % of the jump however large N gets (the Gibbs phenomenon): the overshoot narrows but does not shrink.',
+    create: () => ({
+      version: 1,
+      type: 'fourier-series',
+      title: 'Fourier series',
+      variables: [v('N', 1, 60, 1, 5, 'harmonics'), v('A', 0.5, 2, 0.1, 1, 'amplitude')],
+      params: { wave: 'square' },
+    }),
+  },
+  {
+    id: 'fourier-transform',
+    group: 'maths',
+    title: 'Fourier transform',
+    summary: 'A pulse and its spectrum: narrower in time means wider in frequency.',
+    assumptions:
+      'The rectangle, Gaussian (w is its standard deviation) and tone burst are centred on t = 0; the exponential e^(-t/w) starts at t = 0. X(f) is the integral of x(t) e^(-i 2π f t) over all time, computed numerically (Simpson’s rule over the pulse, with the Gaussian and the exponential cut off once they fall below 1e-6 of their peak) and drawn against the closed form. Only the magnitude |X(f)| is plotted. The tone burst is a rectangular window of width w times cos(2π f0 t), so its spectrum is two shifted sinc functions that overlap when f0 w is small.',
+    create: () => ({
+      version: 1,
+      type: 'fourier-transform',
+      title: 'Fourier transform',
+      variables: [v('w', 0.1, 4, 0.05, 1, 'width', 's'), v('f0', 0, 10, 0.5, 4, 'burst carrier', 'Hz')],
+      params: { pulse: 'rect' },
+    }),
+  },
+  {
+    id: 'taylor',
+    group: 'maths',
+    title: 'Taylor series',
+    summary: 'Polynomial approximations about a point, the true error and the Lagrange bound on it.',
+    assumptions:
+      'Coefficients come from the exact derivatives of each function. The Lagrange remainder bound is M |x0 - a|^(n+1) / (n+1)!, with M the largest |f^(n+1)| between a and x0, found exactly because each derivative here is monotonic or bounded by 1 on that interval. Outside the radius of convergence (|x - a| ≥ 1 + a for ln(1 + x), |x - a| ≥ 1 - a for 1/(1 - x)) the error grows with n instead of shrinking. Floating point limits the error readout to about 1e-15.',
+    create: () => ({
+      version: 1,
+      type: 'taylor',
+      title: 'Taylor series',
+      variables: [v('n', 0, 20, 1, 5, 'degree'), v('a', -3, 3, 0.1, 0, 'centre'), v('x0', -6, 6, 0.1, 2, 'error measured at')],
+      ranges: { x: { min: -7, max: 7 }, y: { min: -3, max: 3 } },
+      params: { fn: 'sin' },
+    }),
+  },
+  {
+    id: 'convolution',
+    group: 'maths',
+    title: 'Convolution',
+    summary: 'Flip h, slide it across x and integrate the product: y(t) = ∫ x(τ) h(t - τ) dτ.',
+    assumptions:
+      'Both signals start at t = 0: a rectangle of height 1 and width w, a decaying exponential e^(-t/w), or a triangle of height 1 and base w. The integral is computed with Simpson’s rule between the points where either signal jumps or bends (accurate to about 1e-9) and drawn against the closed form where one exists (rect with rect, rect with exp, exp with exp). The exponential is cut off at 12 time constants, which changes values by less than 1e-5.',
+    create: () => ({
+      version: 1,
+      type: 'convolution',
+      title: 'Convolution',
+      variables: [v('wx', 0.2, 3, 0.1, 1, 'x width', 's'), v('wh', 0.2, 3, 0.1, 0.5, 'h width or time constant', 's'), v('t0', -1, 6, 0.05, 0.8, 'slide to', 's')],
+      params: { x: 'rect', h: 'exp' },
+    }),
+  },
+  {
     id: 'matrix-2d',
     group: 'maths',
     title: 'Matrix transformations',
@@ -223,6 +285,82 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
         v('V', 1, 12, 0.5, 5, 'source', 'V'),
       ],
       params: { circuit: 'rlc' },
+    }),
+  },
+  {
+    id: 'sampling',
+    group: 'engineering',
+    title: 'Sampling and aliasing',
+    summary: 'Sample one or two tones, see the spectrum fold at fs / 2 and the alias the samples really describe.',
+    assumptions:
+      'Ideal instantaneous sampling with no anti-aliasing filter. The reconstruction is Whittaker–Shannon (sinc) interpolation from samples over a longer window than the one shown, so it is close to, but not exactly, the band-limited signal. The spectrum is a DFT of 2 s of samples, so its bins are 0.5 Hz apart; with these slider steps every tone and alias lands exactly on a bin. Other frequencies would spread into neighbouring bins (leakage). The tones are sines, x = sin(2π f1 t) + a2 sin(2π f2 t), so a tone exactly at fs / 2 is sampled at its zero crossings and vanishes.',
+    create: () => ({
+      version: 1,
+      type: 'sampling',
+      title: 'Sampling and aliasing',
+      variables: [
+        v('f1', 0.5, 30, 0.5, 7, 'tone 1', 'Hz'),
+        v('f2', 0.5, 30, 0.5, 2, 'tone 2', 'Hz'),
+        v('a2', 0, 1, 0.05, 0, 'tone 2 amplitude'),
+        v('fs', 2, 40, 0.5, 10, 'sample rate', 'Hz'),
+      ],
+    }),
+  },
+  {
+    id: 'op-amp',
+    group: 'engineering',
+    title: 'Op amps',
+    summary: 'Inverting, non-inverting, follower, summing and difference amplifiers, with finite gain and clipping.',
+    assumptions:
+      'The op amp has infinite input resistance, zero output resistance and unlimited bandwidth, but a finite open-loop gain A: the output is the ideal value times Aβ / (1 + Aβ), where β is the feedback fraction. The output clips at ±vsat. The summing and difference amplifiers use equal resistors Rin on both inputs (and Rf on both feedback and ground legs of the difference amplifier). Offsets, bias currents and slew rate are not modelled.',
+    create: () => ({
+      version: 1,
+      type: 'op-amp',
+      title: 'Op-amp amplifier',
+      variables: [
+        v('Rin', 1, 100, 1, 10, 'input resistor', 'kΩ'),
+        v('Rf', 1, 200, 1, 47, 'feedback resistor', 'kΩ'),
+        v('vin', 0, 5, 0.05, 1, 'input amplitude', 'V'),
+        v('v2', -5, 5, 0.1, 0.5, 'second input (DC)', 'V'),
+        v('vsat', 1, 15, 0.5, 12, 'supply rail', 'V'),
+        v('logA', 1, 7, 0.5, 5, 'open-loop gain, log10'),
+      ],
+      params: { config: 'inverting' },
+    }),
+  },
+  {
+    id: 'rc-filter',
+    group: 'engineering',
+    title: 'RC filters and Bode plots',
+    summary: 'First-order low- and high-pass filters: cutoff 1/(2πRC), −3 dB and −20 dB per decade.',
+    assumptions:
+      'Ideal resistor and capacitor driven by an ideal source with no load on the output. Units are kilohms and nanofarads, so the cutoff is in hertz. Magnitude is 20 log10 |H| and phase the angle of H(j2πf), both exact. The test tone shows the steady state only, after the start-up transient has died away.',
+    create: () => ({
+      version: 1,
+      type: 'filter',
+      title: 'RC filter',
+      variables: [v('R', 0.1, 100, 0.1, 1, 'resistance', 'kΩ'), v('C', 1, 1000, 1, 100, 'capacitance', 'nF'), v('logf', 0, 6, 0.05, 4, 'test tone, log10', 'Hz')],
+      params: { kind: 'rc-low' },
+    }),
+  },
+  {
+    id: 'rlc-filter',
+    group: 'engineering',
+    title: 'RLC filters',
+    summary: 'Second-order low-, high-, band-pass and notch filters: resonance, Q and bandwidth.',
+    assumptions:
+      'Ideal series R, L and C, output taken across C (low-pass), L (high-pass), R (band-pass) or L and C together (notch), with no load. Units are kilohms, millihenries and nanofarads. f0 = 1/(2π√(LC)), Q = (1/R)√(L/C) and the −3 dB bandwidth of the band-pass is f0 / Q. Real inductors add winding resistance, which lowers Q.',
+    create: () => ({
+      version: 1,
+      type: 'filter',
+      title: 'RLC filter',
+      variables: [
+        v('R', 0.01, 10, 0.01, 0.1, 'resistance', 'kΩ'),
+        v('L', 0.1, 100, 0.1, 10, 'inductance', 'mH'),
+        v('C', 1, 1000, 1, 100, 'capacitance', 'nF'),
+        v('logf', 1, 7, 0.05, 3.7, 'test tone, log10', 'Hz'),
+      ],
+      params: { kind: 'rlc-band' },
     }),
   },
   {
@@ -368,6 +506,183 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       params: { capacity: 3, accesses: ['A', 'B', 'C', 'A', 'D', 'B', 'E', 'A', 'B', 'C', 'D', 'E'] },
     }),
   },
+  {
+    id: 'graph',
+    group: 'cs',
+    title: 'Graph search',
+    summary: 'Breadth-first, depth-first and Dijkstra’s shortest paths, step by step.',
+    assumptions:
+      'Neighbours are explored in alphabetical order. BFS finds paths with the fewest edges and ignores weights; DFS is the recursive version, so it goes as deep as it can before backing up; Dijkstra needs non-negative weights and takes the closest unfinished node from a priority queue (ties broken alphabetically). Undirected edges can be walked both ways.',
+    create: () => ({
+      version: 1,
+      type: 'graph',
+      title: 'Graph search',
+      variables: [],
+      params: {
+        algorithm: 'bfs',
+        directed: false,
+        nodes: ['A', 'B', 'C', 'D', 'E', 'F'],
+        edges: [
+          { from: 'A', to: 'B', weight: 4 },
+          { from: 'A', to: 'C', weight: 2 },
+          { from: 'B', to: 'C', weight: 1 },
+          { from: 'B', to: 'D', weight: 5 },
+          { from: 'C', to: 'D', weight: 8 },
+          { from: 'C', to: 'E', weight: 10 },
+          { from: 'D', to: 'E', weight: 2 },
+          { from: 'D', to: 'F', weight: 6 },
+          { from: 'E', to: 'F', weight: 3 },
+        ],
+        start: 'A',
+        target: 'F',
+      },
+    }),
+  },
+  {
+    id: 'hash-table',
+    group: 'cs',
+    title: 'Hash tables',
+    summary: 'h(k) = k mod m with chaining, linear or quadratic probing: collisions, probes and load factor.',
+    assumptions:
+      'Keys are whole numbers hashed by k mod m. Chaining appends to the slot’s list. Linear probing tries h, h + 1, h + 2, …; quadratic probing tries h, h + 1, h + 4, h + 9, … (all mod m), which may miss free slots when the table is over half full. Open addressing deletes with a tombstone, so later searches keep probing past it and inserts may reuse it. A probe is one slot (or list entry) examined. The table never resizes.',
+    create: () => ({
+      version: 1,
+      type: 'hash-table',
+      title: 'Hash table',
+      variables: [],
+      params: {
+        size: 7,
+        scheme: 'linear',
+        operations: [
+          { op: 'insert', key: 10 },
+          { op: 'insert', key: 22 },
+          { op: 'insert', key: 31 },
+          { op: 'insert', key: 4 },
+          { op: 'insert', key: 15 },
+          { op: 'insert', key: 28 },
+          { op: 'search', key: 31 },
+          { op: 'delete', key: 22 },
+          { op: 'search', key: 15 },
+        ],
+      },
+    }),
+  },
+  {
+    id: 'recursion',
+    group: 'cs',
+    title: 'Recursion and the call stack',
+    summary: 'Factorial, Fibonacci (with or without memoisation), fast powers and the Towers of Hanoi.',
+    assumptions:
+      'Each call pushes a frame holding its argument; a return pops it and hands the value to the caller. Calls are counted including those answered from the memo. Real stack frames also hold the return address, saved registers and locals, and real stacks have a size limit that deep recursion can overflow.',
+    create: () => ({
+      version: 1,
+      type: 'recursion',
+      title: 'Recursion',
+      variables: [],
+      params: { fn: 'fibonacci', n: 5, memo: false },
+    }),
+  },
+  {
+    id: 'dp',
+    group: 'cs',
+    title: 'Dynamic programming',
+    summary: 'Fill the table for the longest common subsequence or the 0/1 knapsack, then trace the answer back.',
+    assumptions:
+      'Bottom-up tabulation, one cell per step in row order. Each cell depends only on cells above and to the left, which is why that order works. Traceback prefers going up when two choices tie, so it shows one optimal answer of possibly several.',
+    create: () => ({
+      version: 1,
+      type: 'dp',
+      title: 'Dynamic programming',
+      variables: [],
+      params: { problem: 'lcs', a: 'ABCBDAB', b: 'BDCABA', weights: [1, 3, 4, 5], values: [1, 4, 5, 7], capacity: 7 },
+    }),
+  },
+
+  // ---- Computer systems -----------------------------------------------------------------------
+  {
+    id: 'pipeline',
+    group: 'systems',
+    title: 'CPU pipeline',
+    summary: 'A five-stage pipeline: data hazards, stalls, forwarding and taken branches, cycle by cycle.',
+    assumptions:
+      'Classic in-order five-stage pipeline (IF, ID, EX, MEM, WB), one instruction issued per cycle. Registers are written in the first half of WB and read in the second half of ID. Without forwarding a dependent instruction waits in ID until its producer is in WB; with forwarding, ALU results reach the next EX at once, but a load’s value is ready only after MEM, so a load followed by a user still costs one stall. Stores need their data register in EX like any other source. Branches are predicted not taken and resolved in EX, so a taken branch flushes the two instructions fetched after it. No cache misses, structural hazards or exceptions.',
+    create: () => ({
+      version: 1,
+      type: 'pipeline',
+      title: 'CPU pipeline',
+      variables: [],
+      params: {
+        forwarding: false,
+        instructions: [
+          { op: 'lw', rd: 1, rs: 2, rt: 0, taken: false },
+          { op: 'add', rd: 3, rs: 1, rt: 4, taken: false },
+          { op: 'sub', rd: 5, rs: 3, rt: 6, taken: false },
+          { op: 'and', rd: 6, rs: 7, rt: 8, taken: false },
+          { op: 'beq', rd: 0, rs: 5, rt: 0, taken: true },
+          { op: 'or', rd: 9, rs: 6, rt: 7, taken: false },
+          { op: 'sw', rd: 0, rs: 2, rt: 9, taken: false },
+        ],
+      },
+    }),
+  },
+  {
+    id: 'cache',
+    group: 'systems',
+    title: 'Cache memory',
+    summary: 'Direct-mapped to fully associative: tag, index and offset, hits, and compulsory, conflict and capacity misses.',
+    assumptions:
+      'Byte addresses are split into tag, set index and block offset. Every access is a read that loads the whole block on a miss. LRU evicts the block used longest ago in the set; FIFO the one loaded longest ago. Misses are classified the textbook way: the first access to a block is compulsory, a miss that a fully associative LRU cache of the same size would also have taken is capacity, and the rest are conflict. Writes, dirty bits and multi-level caches are not modelled.',
+    create: () => ({
+      version: 1,
+      type: 'cache',
+      title: 'Cache memory',
+      variables: [],
+      params: { lines: 4, blockSize: 16, ways: 1, policy: 'lru', addresses: [0, 4, 64, 0, 32, 36, 128, 64, 16, 20, 0, 48] },
+    }),
+  },
+  {
+    id: 'paging',
+    group: 'systems',
+    title: 'Virtual memory and paging',
+    summary: 'Translate virtual addresses through a page table, count page faults with FIFO, LRU or optimal replacement.',
+    assumptions:
+      'Single-level page table, one process, every page starts on disk (pure demand paging). A virtual address splits into a page number and an offset; the physical address is frame × page size + offset. OPT (Belady’s optimal) evicts the page used furthest in the future, which needs the whole future trace, so it is a yardstick rather than something an OS can run. FIFO can fault more with more frames (Belady’s anomaly); LRU and OPT cannot. No TLB, dirty pages or prefetching.',
+    create: () => ({
+      version: 1,
+      type: 'paging',
+      title: 'Paging',
+      variables: [],
+      params: { frames: 3, pageSize: 1024, policy: 'fifo', addresses: [1124, 2056, 3572, 4116, 1924, 2092, 5132, 1024, 3048, 3136, 4352, 5820] },
+    }),
+  },
+  {
+    id: 'heap',
+    group: 'systems',
+    title: 'Heap allocation',
+    summary: 'First, next, best and worst fit: where each block lands, fragmentation and failed requests.',
+    assumptions:
+      'One contiguous heap measured in bytes, with no headers, alignment or growth. Freed blocks merge with free neighbours at once. Next fit resumes searching where the last allocation ended and wraps around. A request fails when no single free block is big enough, even if the total free space would be.',
+    create: () => ({
+      version: 1,
+      type: 'heap',
+      title: 'Heap allocation',
+      variables: [],
+      params: {
+        size: 64,
+        policy: 'first',
+        operations: [
+          { op: 'alloc', name: 'A', size: 20 },
+          { op: 'alloc', name: 'B', size: 10 },
+          { op: 'alloc', name: 'C', size: 10 },
+          { op: 'alloc', name: 'D', size: 24 },
+          { op: 'free', name: 'A' },
+          { op: 'free', name: 'C' },
+          { op: 'alloc', name: 'E', size: 8 },
+          { op: 'alloc', name: 'F', size: 20 },
+        ],
+      },
+    }),
+  },
 ];
 
 export function catalogueEntry(id: string): CatalogueEntry | undefined {
@@ -385,6 +700,8 @@ export function entryForVisualization(viz: Visualization): CatalogueEntry | unde
       return catalogueEntry(viz.params.algorithm.endsWith('search') ? 'searching' : 'sorting');
     case 'data-structure':
       return catalogueEntry(viz.params.structure === 'bst' ? 'bst' : viz.params.structure === 'linked-list' ? 'linked-list' : 'stack-queue');
+    case 'filter':
+      return catalogueEntry(viz.params.kind.startsWith('rc-') ? 'rc-filter' : 'rlc-filter');
     default:
       return catalogueEntry(viz.type);
   }
