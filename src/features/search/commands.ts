@@ -10,6 +10,7 @@ import {
   Library,
   Dumbbell,
   Puzzle,
+  Columns2,
   LayoutList,
   ListPlus,
   MoonStar,
@@ -47,6 +48,7 @@ const ACTIONS: Command[] = [
   { id: 'open-studio', label: 'Open the Studio', keywords: 'study guide formula sheet glossary faq mind map comparison audio lesson podcast translator build project reverse engineering what if concept dna', icon: Library, href: '/tutor/studio' },
   { id: 'import-syllabus', label: 'Import a syllabus', keywords: 'course outline schedule exams deadlines topics', icon: ClipboardList, href: '/syllabus-import' },
   { id: 'challenges', label: 'Daily challenge and exam campaigns', keywords: 'today puzzle problem set easy medium hard campaign exam plan stages', icon: Puzzle, href: '/challenges' },
+  { id: 'workspaces', label: 'Open a saved workspace', keywords: 'split layout lecture homework exam research programming maths template panes side by side', icon: Columns2, href: '/workspaces' },
   { id: 'drills', label: 'Practise with drills', keywords: 'strategy method notation units graphs estimation literacy', icon: Dumbbell, href: '/drills' },
   { id: 'blueprints', label: 'Exam blueprints', keywords: 'assessment types explain derive spot error predict template', icon: LayoutList, href: '/blueprints' },
   {
