@@ -16,9 +16,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, OverlayHost, Text } from '@/components/ui';
 import { db, openDatabase } from '@/database/client';
 import { tutorRepo } from '@/database/repositories/tutor';
+import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { useAiConnection } from '@/services/ai/connection';
+import { recoverInterruptedRestoreAtStartup } from '@/services/backup';
 import { configureNotifications } from '@/services/notifications';
+import { useReminderPrefs } from '@/services/reminders';
+import { loadSkia } from '@/services/skiaLoader';
 import { useFocusStore } from '@/stores/focusStore';
 import { useInkSettings } from '@/stores/inkSettingsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -32,10 +36,14 @@ type BootState = { status: 'loading' } | { status: 'ready' } | { status: 'error'
 /** Opens the database (running migrations), then restores settings and any running focus session. */
 async function bootApp(): Promise<BootState> {
   try {
+    await loadSkia();
+    // Finishes or rolls back a restore that was interrupted by the app closing.
+    await recoverInterruptedRestoreAtStartup();
     await openDatabase();
     await useSettingsStore.getState().load();
     await useInkSettings.getState().load();
     await useAiConnection.getState().load();
+    await useReminderPrefs.getState().load();
     await tutorRepo.recoverInterrupted(db());
     await useFocusStore.getState().restore();
     configureNotifications().catch(() => undefined);
@@ -87,6 +95,7 @@ export default function RootLayout() {
             <>
               <AppStack />
               <FocusTicker />
+              <RemindersSync />
               <OverlayHost />
             </>
           )}
@@ -117,6 +126,7 @@ function AppStack() {
         <Stack.Screen name="course-form" options={modal} />
         <Stack.Screen name="assignment-form" options={modal} />
         <Stack.Screen name="exam-form" options={modal} />
+        <Stack.Screen name="event-form" options={modal} />
         <Stack.Screen name="session-form" options={modal} />
         <Stack.Screen name="notebook-form" options={modal} />
         <Stack.Screen name="document-form" options={modal} />

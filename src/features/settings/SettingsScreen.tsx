@@ -18,6 +18,9 @@ import {
 import { INK_COLORS, PAPER_TEMPLATES, WIDTH_PRESETS } from '@/features/ink/types';
 import { useInkSettings, type PenButtonAction } from '@/stores/inkSettingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { BackupSection } from '@/features/backup/BackupSection';
+import { RemindersSection } from '@/features/calendar/RemindersSection';
+
 import { AiSection } from './AiSection';
 import { db } from '@/database/client';
 import { LATEST_SCHEMA_VERSION, getSchemaVersion } from '@/database/migrations';
@@ -45,8 +48,10 @@ export function SettingsScreen() {
         </View>
         <View style={[styles.col, { gap: space[6] }]}>
           <InkSection />
+          <RemindersSection />
           <SemestersSection />
           <DataSection />
+          <BackupSection />
           <AboutSection />
         </View>
       </View>
@@ -338,12 +343,6 @@ function DataSection() {
           Schema v{data?.version ?? '–'} (app supports v{LATEST_SCHEMA_VERSION})
         </Text>
       </View>
-      <Divider />
-      <Row label="Backup and restore" detail="Full export of the database, notebooks and PDFs arrives in Phase 5">
-        <Text variant="small" tone="muted">
-          Not built yet
-        </Text>
-      </Row>
     </Card>
   );
 }

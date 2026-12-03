@@ -3,192 +3,169 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, CourseTab, Divider, IconButton, PressableScale, Screen, Text } from '@/components/ui';
-import { db } from '@/database/client';
-import { assignmentsRepo } from '@/database/repositories/assignments';
-import { coursesRepo } from '@/database/repositories/courses';
-import { examsRepo } from '@/database/repositories/exams';
-import { studySessionsRepo } from '@/database/repositories/studySessions';
+import { Button, Card, Divider, IconButton, Screen, SegmentedControl, Text } from '@/components/ui';
+import { useLayout } from '@/hooks/useLayout';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useSetting } from '@/stores/settingsStore';
-import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space } from '@/theme/tokens';
-import { addDays, atMinutes, format, formatDuration, isSameDay, startOfWeek } from '@/utils/date';
+import { space } from '@/theme/tokens';
+import { addDays, atMinutes, format, isSameDay, startOfDay, startOfMonth, startOfWeek } from '@/utils/date';
 
-type Entry = {
-  key: string;
-  at: number;
-  endAt: number | null;
-  kind: 'class' | 'exam' | 'deadline' | 'study';
-  title: string;
-  detail: string;
-  color: string | null;
-  done?: boolean;
-  onPressPath?: { pathname: string; params?: Record<string, string> } | string;
-};
+import { DayView } from './DayView';
+import { CALENDAR_TABLES, loadDays, type Day } from './entries';
+import { EntryRow } from './EntryRow';
+import { MonthView } from './MonthView';
 
-async function loadWeek(weekStart: number) {
-  const weekEnd = addDays(weekStart, 7);
-  const [meetings, exams, assignments, sessions, courses] = await Promise.all([
-    coursesRepo.listAllActiveMeetings(db()),
-    examsRepo.listBetween(db(), weekStart, weekEnd),
-    assignmentsRepo.listDueBetween(db(), weekStart, weekEnd),
-    studySessionsRepo.listOverlapping(db(), weekStart, weekEnd),
-    coursesRepo.list(db(), { includeArchived: true }),
-  ]);
-  const courseById = new Map(courses.map((c) => [c.id, c]));
-  const days: { day: number; entries: Entry[] }[] = [];
-  for (let i = 0; i < 7; i++) {
-    const day = addDays(weekStart, i);
-    const weekday = new Date(day).getDay();
-    const entries: Entry[] = [
-      ...meetings
-        .filter((m) => m.weekday === weekday)
-        .map<Entry>((m) => ({
-          key: `m${m.id}`,
-          at: atMinutes(day, m.startMinute),
-          endAt: atMinutes(day, m.endMinute),
-          kind: 'class',
-          title: m.course.name,
-          detail: [m.kind[0]!.toUpperCase() + m.kind.slice(1), m.location].filter(Boolean).join('  ·  '),
-          color: m.course.color,
-          onPressPath: `/courses/${m.courseId}`,
-        })),
-      ...exams
-        .filter((e) => isSameDay(e.startsAt, day))
-        .map<Entry>((e) => ({
-          key: `e${e.id}`,
-          at: e.startsAt,
-          endAt: e.durationMinutes ? e.startsAt + e.durationMinutes * 60_000 : null,
-          kind: 'exam',
-          title: e.title,
-          detail: ['Exam', e.course.code || e.course.name, e.location].filter(Boolean).join('  ·  '),
-          color: e.course.color,
-          onPressPath: { pathname: '/exam-form', params: { id: e.id } },
-        })),
-      ...assignments
-        .filter((a) => a.dueAt != null && isSameDay(a.dueAt, day))
-        .map<Entry>((a) => ({
-          key: `a${a.id}`,
-          at: a.dueAt!,
-          endAt: null,
-          kind: 'deadline',
-          title: a.title,
-          detail: `Due  ·  ${a.course.code || a.course.name}`,
-          color: a.course.color,
-          done: a.status === 'done',
-          onPressPath: { pathname: '/assignment-form', params: { id: a.id } },
-        })),
-      ...sessions
-        .filter((s) => isSameDay(s.startedAt, day))
-        .map<Entry>((s) => {
-          const c = s.courseId ? courseById.get(s.courseId) : undefined;
-          return {
-            key: `s${s.id}`,
-            at: s.startedAt,
-            endAt: s.endedAt,
-            kind: 'study',
-            title: s.goal || (c ? `Studied ${c.name}` : 'Study session'),
-            detail: `Studied ${formatDuration(s.durationSeconds)}`,
-            color: c?.color ?? null,
-          };
-        }),
-    ].sort((a, b) => a.at - b.at);
-    days.push({ day, entries });
-  }
-  return days;
+type View3 = 'month' | 'week' | 'day';
+
+/** First day shown and number of days loaded for a view around `anchor`. */
+function rangeFor(view: View3, anchor: number, weekStartsOn: 0 | 1): { from: number; count: number } {
+  if (view === 'day') return { from: startOfDay(anchor), count: 1 };
+  if (view === 'week') return { from: startOfWeek(anchor, weekStartsOn), count: 7 };
+  return { from: startOfWeek(startOfMonth(anchor), weekStartsOn), count: 42 };
+}
+
+function shift(view: View3, anchor: number, dir: 1 | -1): number {
+  if (view === 'day') return addDays(anchor, dir);
+  if (view === 'week') return addDays(anchor, 7 * dir);
+  const d = new Date(startOfMonth(anchor));
+  d.setMonth(d.getMonth() + dir);
+  return d.getTime();
 }
 
 /**
- * Week agenda built from class times, exams, deadlines and logged study.
- * Month view, recurring custom events and study plans arrive in Phase 5.
+ * Month, week and day views of everything with a time: class times, exams,
+ * deadlines, logged study and your own (optionally repeating) events.
  */
 export function CalendarScreen() {
   const router = useRouter();
+  const { isTablet, isWide } = useLayout();
   const weekStartsOn = useSetting('weekStartsOn');
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(Date.now(), weekStartsOn));
-  const { data } = useQuery(() => loadWeek(weekStart), ['meetings', 'courses', 'exams', 'assignments', 'sessions'], [weekStart]);
   const now = useNow(60_000);
-  const thisWeek = startOfWeek(now, weekStartsOn);
+  const [view, setView] = useState<View3>('week');
+  const [anchor, setAnchor] = useState(() => startOfDay(Date.now()));
+  const { from, count } = rangeFor(view, anchor, weekStartsOn);
+  const { data } = useQuery(() => loadDays(from, count), CALENDAR_TABLES, [from, count]);
+
+  const title =
+    view === 'month'
+      ? format.monthYear(anchor)
+      : view === 'week'
+        ? `${format.dayMonth(from)} – ${format.dayMonth(addDays(from, 6))}`
+        : format.fullDate(anchor);
+  const isCurrent = rangeFor(view, now, weekStartsOn).from === from;
+  const newEvent = () => {
+    const base = isSameDay(anchor, now) ? now : atMinutes(anchor, 9 * 60);
+    // Next full hour on the selected day.
+    const start = Math.ceil(base / 3_600_000) * 3_600_000;
+    router.push({ pathname: '/event-form', params: { start: String(start) } });
+  };
 
   return (
     <Screen
       title="Calendar"
-      subtitle={`${format.dayMonth(weekStart)} – ${format.dayMonth(addDays(weekStart, 6))}`}
+      subtitle={title}
       actions={
         <>
-          <IconButton icon={ChevronLeft} label="Previous week" onPress={() => setWeekStart((w) => addDays(w, -7))} />
-          <Button label="This week" size="sm" disabled={weekStart === thisWeek} onPress={() => setWeekStart(thisWeek)} />
-          <IconButton icon={ChevronRight} label="Next week" onPress={() => setWeekStart((w) => addDays(w, 7))} />
-          <Button label="Exam" icon={Plus} size="sm" onPress={() => router.push('/exam-form')} />
+          <IconButton icon={ChevronLeft} label={`Previous ${view}`} onPress={() => setAnchor((a) => shift(view, a, -1))} />
+          <Button label="Today" size="sm" disabled={isCurrent && isSameDay(anchor, now)} onPress={() => setAnchor(startOfDay(now))} />
+          <IconButton icon={ChevronRight} label={`Next ${view}`} onPress={() => setAnchor((a) => shift(view, a, 1))} />
+          <Button label="Event" icon={Plus} size="sm" variant="primary" onPress={newEvent} />
         </>
       }
-    >
-      <Card padded={false}>
-        {data?.map((d, i) => (
-          <View key={d.day}>
-            {i > 0 ? <Divider /> : null}
-            <DayRow day={d.day} entries={d.entries} now={now} />
+      toolbar={
+        <View style={styles.toolbar}>
+          <View style={{ width: 300 }}>
+            <SegmentedControl<View3>
+              accessibilityLabel="Calendar view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'month', label: 'Month' },
+                { value: 'week', label: 'Week' },
+                { value: 'day', label: 'Day' },
+              ]}
+            />
           </View>
-        ))}
-      </Card>
-      <Text variant="caption" tone="muted" style={{ marginTop: space[3] }}>
-        Month view, custom and recurring events, and exam study plans arrive in Phase 5
-      </Text>
+        </View>
+      }
+    >
+      {!data ? null : view === 'month' ? (
+        <View style={[styles.monthLayout, !isWide && styles.stack]}>
+          <View style={{ flex: isWide ? 3 : undefined }}>
+            <MonthView
+              days={data}
+              month={anchor}
+              selected={anchor}
+              now={now}
+              weekStartsOn={weekStartsOn}
+              onSelect={setAnchor}
+              onOpenDay={(d) => {
+                setAnchor(d);
+                setView('day');
+              }}
+            />
+          </View>
+          <View style={{ flex: isWide ? 2 : undefined, minWidth: isTablet ? 300 : undefined }}>
+            <DayAgenda day={data.find((d) => isSameDay(d.day, anchor)) ?? { day: anchor, entries: [] }} now={now} />
+          </View>
+        </View>
+      ) : view === 'week' ? (
+        <Card padded={false}>
+          {data.map((d, i) => (
+            <View key={d.day}>
+              {i > 0 ? <Divider /> : null}
+              <WeekDayRow day={d} now={now} />
+            </View>
+          ))}
+        </Card>
+      ) : (
+        <DayView day={data[0]!} now={now} />
+      )}
     </Screen>
   );
 }
 
-function DayRow({ day, entries, now }: { day: number; entries: Entry[]; now: number }) {
-  const { colors } = useTheme();
-  const router = useRouter();
-  const today = isSameDay(day, now);
+function DayAgenda({ day, now }: { day: Day; now: number }) {
+  const today = isSameDay(day.day, now);
+  return (
+    <Card>
+      <Text variant="label" tone={today ? 'accent' : 'secondary'}>
+        {today ? 'Today' : format.weekday(day.day)}
+      </Text>
+      <Text variant="title" style={{ marginBottom: space[2] }}>
+        {format.fullDate(day.day)}
+      </Text>
+      {day.entries.length ? (
+        day.entries.map((e) => <EntryRow key={e.key} entry={e} compact />)
+      ) : (
+        <Text variant="small" tone="muted" style={{ paddingVertical: space[2] }}>
+          Nothing scheduled
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+function WeekDayRow({ day, now }: { day: Day; now: number }) {
+  const today = isSameDay(day.day, now);
   return (
     <View style={styles.day}>
       <View style={styles.dayLabel}>
         <Text variant="label" tone={today ? 'accent' : 'secondary'}>
-          {format.weekdayShort(day)}
+          {format.weekdayShort(day.day)}
         </Text>
         <Text variant="heading" tabular tone={today ? 'accent' : 'primary'}>
-          {new Date(day).getDate()}
+          {new Date(day.day).getDate()}
         </Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        {entries.length === 0 ? (
+        {day.entries.length === 0 ? (
           <Text variant="small" tone="muted" style={{ paddingVertical: space[3] }}>
             Nothing scheduled
           </Text>
         ) : (
-          entries.map((e) => (
-            <PressableScale
-              key={e.key}
-              static
-              disabled={!e.onPressPath}
-              accessibilityRole={e.onPressPath ? 'button' : 'text'}
-              accessibilityLabel={`${format.time(e.at)} ${e.title}, ${e.detail}`}
-              onPress={() => e.onPressPath && router.push(e.onPressPath as never)}
-              style={({ pressed }) => [styles.entry, { backgroundColor: pressed ? colors.raised : 'transparent', opacity: e.done ? 0.5 : 1 }]}
-            >
-              <Text variant="mono" tone="muted" tabular numberOfLines={1} style={{ width: 136 }}>
-                {format.time(e.at)}
-                {e.endAt && e.kind !== 'deadline' ? `–${format.time(e.endAt)}` : ''}
-              </Text>
-              {e.color ? <CourseTab color={e.color} height={30} /> : <View style={{ width: 3 }} />}
-              <View style={{ flex: 1 }}>
-                <Text variant="body" numberOfLines={1}>
-                  {e.title}
-                </Text>
-                <Text
-                  variant="small"
-                  numberOfLines={1}
-                  tone={e.kind === 'exam' ? 'warning' : e.kind === 'study' ? 'accent' : 'secondary'}
-                >
-                  {e.detail}
-                </Text>
-              </View>
-            </PressableScale>
-          ))
+          day.entries.map((e) => <EntryRow key={e.key} entry={e} />)
         )}
       </View>
     </View>
@@ -196,14 +173,9 @@ function DayRow({ day, entries, now }: { day: number; entries: Entry[]; now: num
 }
 
 const styles = StyleSheet.create({
+  toolbar: { paddingTop: space[2], paddingBottom: space[3] },
+  monthLayout: { flexDirection: 'row', gap: space[5], alignItems: 'flex-start' },
+  stack: { flexDirection: 'column', alignItems: 'stretch' },
   day: { flexDirection: 'row', gap: space[4], padding: space[4], paddingLeft: space[5] },
   dayLabel: { width: 48, alignItems: 'flex-start', paddingTop: space[1] },
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    minHeight: 48,
-    paddingHorizontal: space[2],
-    borderRadius: radius.md,
-  },
 });
