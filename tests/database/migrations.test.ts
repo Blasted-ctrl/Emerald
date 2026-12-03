@@ -34,6 +34,10 @@ const REQUIRED_TABLES = [
   'ai_usage',
   'study_guides',
   'document_page_text',
+  'folders',
+  'tags',
+  'notebook_tags',
+  'document_tags',
 ];
 
 describe('migrations', () => {

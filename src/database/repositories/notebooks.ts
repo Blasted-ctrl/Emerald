@@ -14,6 +14,9 @@ export type NotebookSummary = {
   createdAt: number;
   updatedAt: number;
   lastOpenedAt: number | null;
+  /** Set while the notebook is in the trash. */
+  deletedAt: number | null;
+  folderId: ID | null;
   pageCount: number;
   courseName: string | null;
   courseColor: string | null;
@@ -39,6 +42,8 @@ type NotebookRow = {
   created_at: number;
   updated_at: number;
   last_opened_at: number | null;
+  deleted_at: number | null;
+  folder_id: string | null;
   page_count: number;
   course_name: string | null;
   course_color: string | null;
@@ -64,6 +69,8 @@ const mapNotebook = (r: NotebookRow): NotebookSummary => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   lastOpenedAt: r.last_opened_at,
+  deletedAt: r.deleted_at ?? null,
+  folderId: r.folder_id ?? null,
   pageCount: r.page_count,
   courseName: r.course_name,
   courseColor: r.course_color,
@@ -96,6 +103,8 @@ export const notebooksRepo = {
   async list(db: SqlDatabase, opts: { courseId?: ID; includeArchived?: boolean } = {}): Promise<NotebookSummary[]> {
     const where: string[] = [];
     const params: string[] = [];
+    // The trash is only listed by the notes library.
+    where.push('n.deleted_at IS NULL');
     if (!opts.includeArchived) where.push('n.archived_at IS NULL');
     if (opts.courseId) {
       where.push('n.course_id = ?');
@@ -115,15 +124,15 @@ export const notebooksRepo = {
   },
 
   /** Creates the notebook with its first page in one transaction. */
-  async create(db: SqlDatabase, input: NotebookInput, now = Date.now()): Promise<ID> {
+  async create(db: SqlDatabase, input: NotebookInput & { folderId?: ID | null }, now = Date.now()): Promise<ID> {
     const error = validateNotebook(input);
     if (error) throw new Error(error);
     const id = createId(now);
     await db.transaction(async () => {
       await db.runAsync(
-        `INSERT INTO notebooks (id, course_id, title, paper_template, created_at, updated_at, last_opened_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [id, input.courseId, input.title.trim(), input.paperTemplate, now, now, now],
+        `INSERT INTO notebooks (id, course_id, title, paper_template, created_at, updated_at, last_opened_at, folder_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, input.courseId, input.title.trim(), input.paperTemplate, now, now, now, input.folderId ?? null],
       );
       await db.runAsync(
         `INSERT INTO notebook_pages (id, notebook_id, position, template, width, height, created_at, updated_at)
@@ -151,7 +160,11 @@ export const notebooksRepo = {
     await db.runAsync('UPDATE notebooks SET archived_at = ?, updated_at = ? WHERE id = ?', [archived ? now : null, now, id]);
   },
 
-  /** Deletes the notebook with all its pages, strokes and text (cascade). */
+  /**
+   * Permanently deletes the notebook with all its pages, strokes and text
+   * (cascade). The app moves notebooks to the trash instead; this is for the
+   * trash's permanent delete and tests.
+   */
   async remove(db: SqlDatabase, id: ID): Promise<void> {
     await db.runAsync('DELETE FROM notebooks WHERE id = ?', [id]);
   },

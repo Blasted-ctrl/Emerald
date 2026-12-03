@@ -19,6 +19,11 @@ export type DocumentSummary = {
   createdAt: number;
   updatedAt: number;
   lastOpenedAt: number | null;
+  /** Set while the document is in the trash. */
+  deletedAt: number | null;
+  folderId: ID | null;
+  /** SHA-256 of the original file, used to spot duplicate imports. Null for imports made before hashing. */
+  contentHash: string | null;
   courseName: string | null;
   courseColor: string | null;
   annotatedPages: number;
@@ -40,6 +45,9 @@ type DocRow = {
   created_at: number;
   updated_at: number;
   last_opened_at: number | null;
+  deleted_at?: number | null;
+  folder_id?: string | null;
+  content_hash?: string | null;
   course_name: string | null;
   course_color: string | null;
   annotated_pages: number;
@@ -69,6 +77,9 @@ const mapDoc = (r: DocRow): DocumentSummary => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   lastOpenedAt: r.last_opened_at,
+  deletedAt: r.deleted_at ?? null,
+  folderId: r.folder_id ?? null,
+  contentHash: r.content_hash ?? null,
   courseName: r.course_name,
   courseColor: r.course_color,
   annotatedPages: r.annotated_pages,
@@ -88,12 +99,17 @@ export type NewDocument = {
   sizeBytes: number;
   pageSizes: PageSize[];
   courseId: ID | null;
+  folderId?: ID | null;
+  contentHash?: string | null;
 };
 
+export type DuplicateMatch = { id: ID; title: string; deletedAt: number | null };
+
 export const documentsRepo = {
+  /** Documents not in the trash (the trash is listed by the notes library). */
   async list(db: SqlDatabase, opts: { courseId?: ID } = {}): Promise<DocumentSummary[]> {
     const rows = await db.getAllAsync<DocRow>(
-      `${SELECT_DOC} ${opts.courseId ? 'WHERE d.course_id = ?' : ''}
+      `${SELECT_DOC} WHERE d.deleted_at IS NULL ${opts.courseId ? 'AND d.course_id = ?' : ''}
        ORDER BY COALESCE(d.last_opened_at, d.created_at) DESC`,
       opts.courseId ? [opts.courseId] : [],
     );
@@ -108,8 +124,8 @@ export const documentsRepo = {
   async create(db: SqlDatabase, doc: NewDocument, now = Date.now()): Promise<ID> {
     const id = doc.id ?? createId(now);
     await db.runAsync(
-      `INSERT INTO documents (id, course_id, title, file_name, file_path, mime_type, size_bytes, page_count, page_sizes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO documents (id, course_id, title, file_name, file_path, mime_type, size_bytes, page_count, page_sizes, created_at, updated_at, folder_id, content_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         doc.courseId,
@@ -122,6 +138,8 @@ export const documentsRepo = {
         JSON.stringify(doc.pageSizes),
         now,
         now,
+        doc.folderId ?? null,
+        doc.contentHash ?? null,
       ],
     );
     return id;
@@ -141,6 +159,34 @@ export const documentsRepo = {
     await db.runAsync('UPDATE documents SET last_opened_at = ?, last_page = ? WHERE id = ?', [now, page, id]);
   },
 
+  /**
+   * Finds a stored copy of a file by its SHA-256, including copies in the
+   * trash (so the user can be offered to restore it instead).
+   */
+  async findByHash(db: SqlDatabase, hash: string): Promise<DuplicateMatch | null> {
+    return db.getFirstAsync<DuplicateMatch>(
+      `SELECT id, title, deleted_at AS deletedAt FROM documents WHERE content_hash = ?
+       ORDER BY deleted_at IS NOT NULL, created_at LIMIT 1`,
+      [hash],
+    );
+  },
+
+  /** Documents imported before hashing that have this exact size: the only ones that could match a new file. */
+  async listUnhashed(db: SqlDatabase, sizeBytes: number): Promise<{ id: ID; filePath: string }[]> {
+    return db.getAllAsync<{ id: ID; filePath: string }>(
+      'SELECT id, file_path AS filePath FROM documents WHERE content_hash IS NULL AND size_bytes = ?',
+      [sizeBytes],
+    );
+  },
+
+  async setHash(db: SqlDatabase, id: ID, hash: string) {
+    await db.runAsync('UPDATE documents SET content_hash = ? WHERE id = ?', [hash, id]);
+  },
+
+  /**
+   * Permanently deletes the record (annotations and bookmarks cascade). The
+   * app moves documents to the trash instead; see notesLibraryRepo.purge.
+   */
   async remove(db: SqlDatabase, id: ID) {
     await db.runAsync('DELETE FROM documents WHERE id = ?', [id]);
   },

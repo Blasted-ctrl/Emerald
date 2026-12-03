@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarClock,
   FileText,
+  Folder,
   Layers,
   ListTodo,
   MessageSquare,
@@ -28,13 +29,14 @@ const KIND_META: Record<SearchKind, { label: string; icon: LucideIcon }> = {
   course: { label: 'Courses', icon: BookOpen },
   assignment: { label: 'Assignments', icon: ListTodo },
   exam: { label: 'Exams', icon: CalendarClock },
+  folder: { label: 'Folders', icon: Folder },
   notebook: { label: 'Notebooks', icon: NotebookPen },
   document: { label: 'Documents', icon: FileText },
   flashcard: { label: 'Flashcards', icon: Layers },
   conversation: { label: 'Tutor conversations', icon: MessageSquare },
 };
 
-const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'notebook', 'document', 'flashcard', 'conversation'];
+const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'folder', 'notebook', 'document', 'flashcard', 'conversation'];
 
 export function SearchScreen() {
   const { colors } = useTheme();
@@ -76,6 +78,9 @@ export function SearchScreen() {
           break;
         case 'exam':
           router.push({ pathname: '/exam-form', params: { id: r.id } });
+          break;
+        case 'folder':
+          router.navigate({ pathname: '/notebooks', params: { folder: r.id } });
           break;
         case 'notebook':
           router.push(`/notebook/${r.id}`);

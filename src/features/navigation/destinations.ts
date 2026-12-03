@@ -3,7 +3,6 @@ import {
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
-  FileText,
   Layers,
   LayoutDashboard,
   NotebookPen,
@@ -25,7 +24,6 @@ export type Destination = {
 export const DESTINATIONS: readonly Destination[] = [
   { route: 'index', href: '/', label: 'Home', icon: LayoutDashboard, group: 'main' },
   { route: 'notebooks', href: '/notebooks', label: 'Notes', icon: NotebookPen, group: 'main' },
-  { route: 'documents', href: '/documents', label: 'Documents', icon: FileText, group: 'main' },
   { route: 'courses', href: '/courses', label: 'Courses', icon: BookOpen, group: 'study' },
   { route: 'tutor', href: '/tutor', label: 'Tutor', icon: Sparkles, group: 'study' },
   { route: 'exams', href: '/exams', label: 'Practice', icon: ClipboardCheck, group: 'study' },
