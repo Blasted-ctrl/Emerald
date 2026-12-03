@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import {
   ArrowDown,
   ArrowUp,
+  Blocks,
   Bookmark,
   Camera,
   Columns2,
@@ -77,6 +78,8 @@ import {
 } from '../recall/RecallLayer';
 import { EditorOverlayHost, type EditorOverlay } from './editor/EditorOverlays';
 import { LinkLayer, linkHotspots } from './editor/LinkLayer';
+import { EmbedLayer } from './embeds/EmbedLayer';
+import { useNotebookEmbeds } from './embeds/useNotebookEmbeds';
 import { PagePreview } from './PaperPreview';
 
 type Props = {
@@ -179,6 +182,9 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
       list.map((p) => p.width),
     );
   }, [pages, linksQ.data]);
+  const embeds = useNotebookEmbeds(notebookId, pages);
+  const embedsByPage = embeds.byPage;
+  const hotspots = useMemo(() => [...linkLayout.hotspots, ...embeds.hotspots], [linkLayout.hotspots, embeds.hotspots]);
 
   // Remember the page this notebook was left on, for "Recently closed" and for reopening.
   const lastPage = useRef(-1);
@@ -228,16 +234,18 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
       // Links and suggestions stay out of the way during practice so a tap always reveals.
       const markers = practising ? [] : markersFor(page);
       const links = practising ? undefined : linkLayout.byPage.get(i);
-      if (!list?.length && !markers.length && !links?.length) return null;
+      const placed = practising ? undefined : embedsByPage.get(i);
+      if (!list?.length && !markers.length && !links?.length && !placed?.length) return null;
       return (
         <>
           {list?.length ? <RecallLayer covers={list} practising={practising} revealed={revealed} now={now} /> : null}
+          {placed?.length ? <EmbedLayer items={placed} /> : null}
           {links?.length ? <LinkLayer items={links} /> : null}
           {markers.length ? <SuggestionLayer markers={markers} /> : null}
         </>
       );
     },
-    [pagesQ.data, coversByPage, practising, revealed, now, markersFor, linkLayout],
+    [pagesQ.data, coversByPage, practising, revealed, now, markersFor, linkLayout, embedsByPage],
   );
 
   const openLink = useCallback(
@@ -278,12 +286,14 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   );
 
   const outgoingLinks = linksQ.data?.outgoing;
+  const onEmbedTap = embeds.onTap;
   const onHotspotTap = useCallback(
     (id: string) => {
+      if (onEmbedTap(id)) return;
       const link = outgoingLinks?.find((l) => l.id === id);
       if (link) openLink(link, false);
     },
-    [outgoingLinks, openLink],
+    [outgoingLinks, openLink, onEmbedTap],
   );
 
   const live = useLiveAssist({
@@ -553,6 +563,12 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
               />
             </View>
             <IconButton
+              icon={Blocks}
+              label="Place a lesson, Lab experiment, formula or deck on this page"
+              onPress={() => current && embeds.openPicker(current.id)}
+              disabled={practising || !current}
+            />
+            <IconButton
               icon={FileDown}
               label="Export as PDF"
               onPress={doExport}
@@ -623,9 +639,9 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             initialPage={startPage}
             readOnly={practising}
             onStateChange={setState}
-            overlay={covers.length || suggestions.length || linkLayout.hotspots.length ? overlay : undefined}
+            overlay={covers.length || suggestions.length || hotspots.length ? overlay : undefined}
             onPageTap={onPageTap}
-            hotspots={practising ? undefined : linkLayout.hotspots}
+            hotspots={practising ? undefined : hotspots}
             onHotspotTap={onHotspotTap}
           />
           {activeCover ? (
@@ -668,6 +684,7 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
         ) : null}
       </View>
       <EditorOverlayHost overlay={dialog} onClose={() => setDialog(null)} />
+      {embeds.element}
     </View>
   );
 }

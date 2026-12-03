@@ -1,4 +1,5 @@
 import {
+  BookOpenCheck,
   BookPlus,
   CalendarPlus,
   ClipboardList,
@@ -52,6 +53,8 @@ const ACTIONS: Command[] = [
   { id: 'workspaces', label: 'Open a saved workspace', keywords: 'split layout lecture homework exam research programming maths template panes side by side', icon: Columns2, href: '/workspaces' },
   { id: 'personalisation', label: 'Tutor preferences and personalisation', keywords: 'depth rigour rigor guided direct examples hints difficulty observations profile what the tutor knows export delete', icon: UserCog, href: '/personalisation' },
   { id: 'drills', label: 'Practise with drills', keywords: 'strategy method notation units graphs estimation literacy', icon: Dumbbell, href: '/drills' },
+  { id: 'lessons', label: 'Open lessons', keywords: 'interactive lesson worked example prediction check recall reflection continue resume', icon: BookOpenCheck, href: '/lessons' },
+  { id: 'new-lesson', label: 'New lesson', keywords: 'create write interactive lesson blocks', icon: BookOpenCheck, href: '/lessons/edit' },
   { id: 'blueprints', label: 'Exam blueprints', keywords: 'assessment types explain derive spot error predict template', icon: LayoutList, href: '/blueprints' },
   {
     id: 'toggle-theme',

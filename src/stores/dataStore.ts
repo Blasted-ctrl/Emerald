@@ -33,6 +33,10 @@ export type Table =
   | 'suggestions'
   /** Note links, page bookmarks and recently closed notes. */
   | 'links'
+  /** Interactive lessons and their progress. */
+  | 'lessons'
+  /** Blocks embedded on notebook pages. */
+  | 'embeds'
   | 'settings';
 
 type DataState = {
@@ -67,6 +71,8 @@ const zero = (): Record<Table, number> => ({
   jobs: 0,
   suggestions: 0,
   links: 0,
+  lessons: 0,
+  embeds: 0,
   settings: 0,
 });
 

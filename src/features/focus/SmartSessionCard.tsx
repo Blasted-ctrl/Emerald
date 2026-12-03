@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, IconButton, PressableScale, SectionHeader, SegmentedControl, Text } from '@/components/ui';
+import { db } from '@/database/client';
 import { loadStepInput } from '@/features/dashboard/queries';
+import { loadLessonSteps } from '@/features/lessons/sessionSteps';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { useFocusStore } from '@/stores/focusStore';
@@ -16,7 +18,7 @@ import { iconSize, iconStroke, radius, space } from '@/theme/tokens';
 
 import { planGoal, planSession, SESSION_LENGTHS, type SessionBlock, type SessionLength } from './smartSession';
 
-const TABLES = ['knowledge', 'flashcards', 'practice', 'topics', 'courses', 'exams', 'recall'] as const;
+const TABLES = ['knowledge', 'flashcards', 'practice', 'topics', 'courses', 'exams', 'recall', 'lessons'] as const;
 
 function hrefOf(b: SessionBlock): Href | null {
   if (!b.pathname) return null;
@@ -32,7 +34,10 @@ export function SmartSessionCard() {
   const [starting, setStarting] = useState(false);
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
   const hour = Math.floor(useNow(60_000) / 3_600_000);
-  const input = useQuery(() => loadStepInput(), [...TABLES], [hour]);
+  const input = useQuery(async () => {
+    const [due, lessons] = await Promise.all([loadStepInput(), loadLessonSteps(db())]);
+    return { ...due, lessons };
+  }, [...TABLES], [hour]);
   const plan = input.data ? planSession(length, input.data, skip) : null;
 
   const onStart = async () => {
