@@ -197,7 +197,7 @@ export function ArtifactScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { maxWidth: 920, width: '100%', alignSelf: 'center', gap: space[4] },
+  page: { maxWidth: 920, width: '100%', alignSelf: 'flex-start', gap: space[4] },
   actions: { flexDirection: 'row', gap: space[1] },
   banner: { flexDirection: 'row', alignItems: 'center', gap: space[3], borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: space[3] },
 });

@@ -161,7 +161,7 @@ function TutorGuideRow({ guide }: { guide: StudyGuide }) {
 }
 
 const styles = StyleSheet.create({
-  page: { maxWidth: 920, width: '100%', alignSelf: 'center', gap: space[4] },
+  page: { maxWidth: 920, width: '100%', alignSelf: 'flex-start', gap: space[4] },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3], borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: space[3] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   search: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: space[3], minHeight: 44 },

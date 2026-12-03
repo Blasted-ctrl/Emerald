@@ -232,7 +232,7 @@ export function CreateScreen({ kind: initialKind, conceptId: initialConcept, cou
 }
 
 const styles = StyleSheet.create({
-  column: { width: '100%', maxWidth: layout.formMaxWidth + 200, alignSelf: 'center', gap: space[4] },
+  column: { width: '100%', maxWidth: layout.formMaxWidth + 200, alignSelf: 'flex-start', gap: space[4] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
   conceptRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingLeft: space[3] },
