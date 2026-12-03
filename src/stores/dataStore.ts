@@ -28,6 +28,8 @@ export type Table =
   | 'challenges'
   | 'workspaces'
   | 'observations'
+  /** Code Lab snippets. */
+  | 'snippets'
   | 'sources'
   | 'jobs'
   | 'suggestions'
@@ -67,6 +69,7 @@ const zero = (): Record<Table, number> => ({
   challenges: 0,
   workspaces: 0,
   observations: 0,
+  snippets: 0,
   sources: 0,
   jobs: 0,
   suggestions: 0,

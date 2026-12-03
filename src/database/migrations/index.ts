@@ -15,6 +15,7 @@ import { migration014 } from './014_notes_extras';
 import { migration015 } from './015_formulas';
 import { migration016 } from './016_portfolio';
 import { migration018 } from './018_lessons';
+import { migration019 } from './019_code_snippets';
 import { migration020 } from './020_challenges';
 import { migration021 } from './021_workspaces';
 import { migration022 } from './022_observations';
@@ -47,6 +48,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 15, name: 'formula and theorem library', sql: migration015 },
   { version: 16, name: 'portfolio', sql: migration016 },
   { version: 18, name: 'interactive lessons and blocks embedded in notes', sql: migration018 },
+  { version: 19, name: 'code snippets', sql: migration019 },
   { version: 20, name: 'daily challenges', sql: migration020 },
   { version: 21, name: 'saved workspaces', sql: migration021 },
   { version: 22, name: 'learner observations', sql: migration022 },

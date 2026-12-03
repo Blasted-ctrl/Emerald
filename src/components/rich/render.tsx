@@ -1,8 +1,10 @@
 import type { MarkedToken, Token, Tokens } from 'marked';
 import { Fragment, memo, type ReactNode } from 'react';
-import { Linking, ScrollView, StyleSheet, Text as RNText, View, type TextStyle } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text as RNText, View, type TextStyle } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
+import { openInCodeEditor } from '@/features/code/handoff';
+import { languageFromFence } from '@/features/code/languages';
 import type { Palette } from '@/theme/colors';
 import { fontFamily, radius, space, typography, type TextVariant } from '@/theme/tokens';
 
@@ -512,14 +514,31 @@ type CodeBlockProps = {
 
 export const CodeBlock = memo(function CodeBlock({ code, lang, colors, size, selectable }: CodeBlockProps) {
   const fontSize = size === 'small' ? 12 : 13;
+  const editorLang = languageFromFence(lang);
   return (
     <View
       style={[styles.code, { backgroundColor: colors.raised, borderColor: colors.hairlineStrong }]}
     >
       {lang ? (
-        <Text variant="caption" tone="muted" style={styles.codeLang}>
-          {lang}
-        </Text>
+        <View style={styles.codeHead}>
+          <Text variant="caption" tone="muted" style={styles.codeLang}>
+            {lang}
+          </Text>
+          {editorLang ? (
+            // Only copies the code into the editor; it runs when the student presses Run there.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open this code in the code editor"
+              hitSlop={8}
+              onPress={() => openInCodeEditor(code, editorLang)}
+              style={styles.codeLang}
+            >
+              <Text variant="caption" tone="accent">
+                Open in editor
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       <ScrollView
         horizontal
@@ -681,6 +700,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
+  codeHead: { flexDirection: 'row', justifyContent: 'space-between' },
   codeLang: { paddingHorizontal: space[3], paddingTop: space[2] },
   codeScroll: { paddingHorizontal: space[3], paddingTop: space[1], paddingBottom: space[3] },
   codeScrollNoLang: { paddingTop: space[3] },
