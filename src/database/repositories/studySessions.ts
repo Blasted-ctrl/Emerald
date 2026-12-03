@@ -96,6 +96,10 @@ export const studySessionsRepo = {
     return rows.map(mapSession);
   },
 
+  async updateNotes(db: SqlDatabase, id: ID, notes: string): Promise<void> {
+    await db.runAsync('UPDATE study_sessions SET notes = ? WHERE id = ?', [notes.trim().slice(0, 4000), id]);
+  },
+
   async recent(db: SqlDatabase, limit = 20) {
     const rows = await db.getAllAsync<SessionRow & { c_name: string | null; c_color: string | null }>(
       `SELECT s.*, c.name AS c_name, c.color AS c_color

@@ -1,37 +1,22 @@
-import { Maximize2, Minimize2, Pause, Play, SkipForward, Square, Timer, Trash } from 'lucide-react-native';
+import { Maximize2, Minimize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  Button,
-  Card,
-  CourseTab,
-  Divider,
-  EmptyState,
-  FieldLabel,
-  IconButton,
-  Screen,
-  SectionHeader,
-  SegmentedControl,
-  Text,
-  TextField,
-} from '@/components/ui';
+import { Button, Card, CourseTab, FieldLabel, IconButton, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
 import { db } from '@/database/client';
 import { coursesRepo } from '@/database/repositories/courses';
-import { studySessionsRepo } from '@/database/repositories/studySessions';
 import { CoursePicker } from '@/features/courses/CoursePicker';
 import { useLayout } from '@/hooks/useLayout';
 import { useQuery } from '@/hooks/useQuery';
-import { mutate } from '@/stores/dataStore';
 import { useFocusStore } from '@/stores/focusStore';
 import { confirm, showError } from '@/stores/overlayStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fontFamily, radius, space } from '@/theme/tokens';
-import { format, formatDuration } from '@/utils/date';
 
 import { useFocusReadout } from './FocusIndicator';
+import { SessionHistory } from './SessionHistory';
 import { elapsedMs, type FocusMode } from './timer';
 
 export function FocusScreen() {
@@ -42,7 +27,7 @@ export function FocusScreen() {
       <View style={[styles.columns, !isTablet && styles.stack]}>
         <View style={styles.main}>{active ? <RunningPanel /> : <SetupPanel />}</View>
         <View style={styles.side}>
-          <History />
+          <SessionHistory />
         </View>
       </View>
     </Screen>
@@ -252,54 +237,6 @@ function Immersive({
   );
 }
 
-function History() {
-  const { data } = useQuery(() => studySessionsRepo.recent(db(), 15), ['sessions', 'courses']);
-  return (
-    <Card>
-      <SectionHeader title="Recent sessions" />
-      {data?.length ? (
-        data.map((s, i) => (
-          <View key={s.id}>
-            {i > 0 ? <Divider /> : null}
-            <View style={styles.historyRow}>
-              {s.courseColor ? <CourseTab color={s.courseColor} height={32} /> : <View style={{ width: 3 }} />}
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="body" numberOfLines={1}>
-                  {s.goal || s.courseName || 'Unfiled session'}
-                </Text>
-                <Text variant="small" tone="secondary" numberOfLines={1}>
-                  {[format.dateTime(s.startedAt), s.kind === 'manual' ? 'Logged manually' : s.completed ? null : 'Ended early']
-                    .filter(Boolean)
-                    .join('  ·  ')}
-                </Text>
-              </View>
-              <Text variant="mono" tone="secondary" tabular>
-                {formatDuration(s.durationSeconds)}
-              </Text>
-              <IconButton
-                icon={Trash}
-                label="Delete session"
-                size={32}
-                onPress={async () => {
-                  const ok = await confirm({
-                    title: 'Delete this session?',
-                    message: `${formatDuration(s.durationSeconds)} will be removed from your study totals. This cannot be undone.`,
-                    confirmLabel: 'Delete',
-                    destructive: true,
-                  });
-                  if (ok) mutate(['sessions'], () => studySessionsRepo.remove(db(), s.id)).catch(showError);
-                }}
-              />
-            </View>
-          </View>
-        ))
-      ) : (
-        <EmptyState compact icon={Timer} title="No sessions yet" body="Finished focus blocks are listed here." />
-      )}
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' },
   stack: { flexDirection: 'column', alignItems: 'stretch' },
@@ -320,7 +257,6 @@ const styles = StyleSheet.create({
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
   controls: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
-  historyRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 56 },
   immersive: { flex: 1 },
   immersiveClose: { alignItems: 'flex-end', padding: space[4] },
   immersiveBody: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], padding: space[8] },
