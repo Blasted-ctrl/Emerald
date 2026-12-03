@@ -21,14 +21,14 @@ const EAS_PROJECT_ID: string | undefined = undefined;
  * APK you install over a previous one; Android refuses a lower or equal code.
  * (EAS production builds manage their own code remotely.)
  */
-const ANDROID_VERSION_CODE = 2;
+const ANDROID_VERSION_CODE = 3;
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Emerald',
   slug: 'emerald',
   scheme: 'emerald',
-  version: '0.2.0',
+  version: '0.3.0',
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
