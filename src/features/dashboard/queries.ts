@@ -4,7 +4,13 @@ import { coursesRepo } from '@/database/repositories/courses';
 import { examsRepo } from '@/database/repositories/exams';
 import { libraryRepo } from '@/database/repositories/library';
 import { studySessionsRepo } from '@/database/repositories/studySessions';
+import { progressRepo } from '@/database/repositories/progress';
+import { recallRepo } from '@/database/repositories/recall';
+import { loadKnowledge, prerequisitesOf } from '@/features/knowledge/queries';
+import type { Table } from '@/stores/dataStore';
 import { addDays, atMinutes, startOfDay, startOfWeek } from '@/utils/date';
+
+import { EXAM_SOON_DAYS, planNextSteps } from './nextStep';
 
 export type AgendaItem = {
   key: string;
@@ -104,3 +110,51 @@ export async function loadDashboard(weekStartsOn: 0 | 1, now = Date.now()) {
 }
 
 export type DashboardData = Awaited<ReturnType<typeof loadDashboard>>;
+
+/** Tables whose changes can move a Home suggestion or quest. */
+export const NEXT_STEP_TABLES: Table[] = [
+  'knowledge',
+  'flashcards',
+  'practice',
+  'topics',
+  'courses',
+  'assignments',
+  'exams',
+  'recall',
+  'progress',
+  'sessions',
+];
+
+const OPEN_MISTAKE = new Set(['suspected', 'verified']);
+
+/** Suggestions and today's quests for Home. Kept apart so a slow learner-model read never delays the overview. */
+export async function loadNextSteps(weekStartsOn: 0 | 1, now = Date.now()) {
+  const database = db();
+  const [knowledge, cardsDue, recall, exams, quests] = await Promise.all([
+    loadKnowledge(database, now),
+    libraryRepo.flashcardsDue(database, now),
+    recallRepo.dueByNotebook(database, now),
+    examsRepo.listBetween(database, now, now + EXAM_SOON_DAYS * 86_400_000),
+    progressRepo.currentQuests(database, now, weekStartsOn),
+  ]);
+  const steps = planNextSteps({
+    now,
+    cardsDue,
+    recall,
+    dueMistakes: knowledge.mistakes
+      .filter((m) => OPEN_MISTAKE.has(m.status) && m.nextReviewAt != null && m.nextReviewAt <= now)
+      .sort((a, b) => a.nextReviewAt! - b.nextReviewAt!)
+      .map((m) => ({ id: m.id, problem: m.problem, conceptName: knowledge.byId.get(m.conceptIds[0] ?? '')?.name ?? null })),
+    exams: exams.map((e) => ({ id: e.id, title: e.title, startsAt: e.startsAt, courseName: e.course.code || e.course.name })),
+    concepts: knowledge.concepts.map((c) => ({
+      id: c.id,
+      name: c.name,
+      estimate: c.estimate,
+      exposure: c.estimate.exposure,
+      prerequisites: prerequisitesOf(knowledge, c.id),
+    })),
+  });
+  return { steps, quests: quests.filter((q) => q.status !== 'dismissed') };
+}
+
+export type NextStepsData = Awaited<ReturnType<typeof loadNextSteps>>;

@@ -39,7 +39,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { iconSize, iconStroke, radius, space } from '@/theme/tokens';
 import { format, formatDuration, greetingFor, startOfDay } from '@/utils/date';
 
-import { loadDashboard, type AgendaItem, type DashboardData } from './queries';
+import { NextStepCard } from './NextStepCard';
+import { loadDashboard, loadNextSteps, NEXT_STEP_TABLES, type AgendaItem, type DashboardData } from './queries';
 import { WeekChart } from './WeekChart';
 
 export function DashboardScreen() {
@@ -54,6 +55,10 @@ export function DashboardScreen() {
     ['courses', 'meetings', 'assignments', 'exams', 'sessions', 'notebooks', 'documents', 'flashcards'],
     [settings.weekStartsOn, day],
   );
+  // The hour keeps due reviews and reassessment dates current without reloading every minute.
+  const hour = Math.floor(now / 3_600_000);
+  const next = useQuery(() => loadNextSteps(settings.weekStartsOn), NEXT_STEP_TABLES, [settings.weekStartsOn, hour]);
+  const suggestsExam = !!next.data?.steps.some((s) => s.kind === 'exam');
 
   const greeting = greetingFor(now);
   const title = settings.displayName.trim() ? `${greeting}, ${settings.displayName.trim()}` : greeting;
@@ -135,11 +140,16 @@ export function DashboardScreen() {
             </View>
 
             <View style={[styles.side, { gap: space[6] }]}>
+              {next.data ? (
+                <Section index={0}>
+                  <NextStepCard data={next.data} />
+                </Section>
+              ) : null}
               <Section index={1}>
                 <FocusCard />
               </Section>
               <Section index={2}>
-                <ContinueCard data={data} />
+                <ContinueCard data={data} skipExam={suggestsExam} />
               </Section>
               <Section index={3}>
                 <ProgressCard data={data} />
@@ -327,7 +337,7 @@ function FocusCard() {
   );
 }
 
-function ContinueCard({ data }: { data: DashboardData }) {
+function ContinueCard({ data, skipExam }: { data: DashboardData; skipExam: boolean }) {
   const router = useRouter();
   const start = useFocusStore((s) => s.start);
   const active = useFocusStore((s) => s.active);
@@ -348,7 +358,7 @@ function ContinueCard({ data }: { data: DashboardData }) {
     });
   }
   const exam = data.upcomingExams[0];
-  if (exam) {
+  if (exam && !skipExam) {
     shortcuts.push({
       key: 'exam',
       title: `Prepare for ${exam.title}`,

@@ -127,7 +127,7 @@ A row is never marked ✅ just because a screen exists.
 | 2.47 | Profile: avatar, banner, title, emblem, accent, achievements | ✅ | Monogram avatar + frames, 7 banners, titles from ranks/major achievements, subjects by course |
 | 2.48 | Shop of earned cosmetics; no real money, no loot boxes | ✅ | Fixed prices, always available, Facets only |
 | 2.49 | Daily/weekly quests, editable, dismissible, no break punishment | ✅ | Suggested from real material and recent habit; lowering a target lowers its reward; dismiss/restore |
-| 2.50 | Configurable Home: greeting, objectives, next challenge, quests | 🟡 | Dashboard exists |
+| 2.50 | Configurable Home: greeting, objectives, next challenge, quests | ✅ | Next step card picks one suggestion from stored records (due mistake reassessments, due flashcards and recall covers, exams within 14 days, weakest concept with its next challenge or weak prerequisite), each with the reason it was chosen, plus today's quests with progress. Planner is pure and tested (tests/dashboard). Section order is fixed, not user-configurable |
 | 2.51 | Rewards after a focus session | ✅ | Stop toast shows XP gained (after caps); quest/achievement toasts app-wide |
 
 ### M7 Refinement

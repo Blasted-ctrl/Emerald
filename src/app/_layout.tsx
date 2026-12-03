@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Button, OverlayHost, Text } from '@/components/ui';
 import { db, openDatabase } from '@/database/client';
+import { installPreviewSeed } from '@/dev/previewSeed';
 import { tutorRepo } from '@/database/repositories/tutor';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
@@ -32,6 +33,7 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+installPreviewSeed();
 
 type BootState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string };
 
