@@ -246,3 +246,32 @@ export function validateJsonRequest(body) {
 
   return { ...chat, schema: { name, schema: jsonSchema } };
 }
+
+export const EMBED_LIMITS = Object.freeze({
+  maxTexts: 96,
+  maxTextChars: 8_000,
+  maxTotalChars: 400_000,
+});
+
+/**
+ * Validates POST /v1/embed: `{ texts: string[], route?: {...} }`.
+ * @param {unknown} body
+ * @returns {{ texts: string[], route?: RoutePrefs }}
+ */
+export function validateEmbedRequest(body) {
+  if (!isPlainObject(body)) throw new ValidationError('Request body must be a JSON object');
+  const { texts, route } = body;
+  if (!Array.isArray(texts) || texts.length === 0) throw new ValidationError('texts must be a non-empty array of strings');
+  if (texts.length > EMBED_LIMITS.maxTexts) throw new ValidationError(`texts may contain at most ${EMBED_LIMITS.maxTexts} items`);
+  let total = 0;
+  texts.forEach((t, i) => {
+    if (typeof t !== 'string' || t.trim().length === 0) throw new ValidationError(`texts[${i}] must be a non-empty string`);
+    if (t.length > EMBED_LIMITS.maxTextChars) throw new ValidationError(`texts[${i}] is longer than ${EMBED_LIMITS.maxTextChars} characters`);
+    total += t.length;
+  });
+  if (total > EMBED_LIMITS.maxTotalChars) throw new ValidationError(`texts are longer than ${EMBED_LIMITS.maxTotalChars} characters in total`);
+  /** @type {{ texts: string[], route?: RoutePrefs }} */
+  const result = { texts: /** @type {string[]} */ (texts) };
+  if (route !== undefined && route !== null) result.route = validateRoute(route);
+  return result;
+}

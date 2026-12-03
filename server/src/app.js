@@ -8,8 +8,8 @@ import { createBudget } from './budget.js';
 import { DEFAULT_MODELS as OPENAI_DEFAULT_MODELS } from './providers/openai.js';
 import { PROVIDER_IDS, createProviders, parseOrder, readProviderSettings } from './providers/index.js';
 import { ProviderError } from './providers/shared.js';
-import { TASK_KINDS, estimateTokens, orderFor, route } from './routing.js';
-import { ValidationError, validateChatRequest, validateJsonRequest } from './validate.js';
+import { TASK_KINDS, estimateTokens, orderFor, route, routeEmbedding } from './routing.js';
+import { ValidationError, validateChatRequest, validateEmbedRequest, validateJsonRequest } from './validate.js';
 
 /**
  * @typedef {import('node:http').IncomingMessage} IncomingMessage
@@ -600,6 +600,69 @@ export function createApp(config) {
   }
 
   /**
+   * Rejects requests without the access token or without any provider.
+   * @param {IncomingMessage} req
+   */
+  function requireReady(req) {
+    const auth = checkToken(req.headers.authorization);
+    if (auth !== 'ok') {
+      discardBody(req);
+      throw new HttpError(401, auth === 'missing' ? 'Missing access token' : 'Invalid access token', {
+        headers: { 'WWW-Authenticate': 'Bearer' },
+      });
+    }
+    if (available.length === 0) {
+      discardBody(req);
+      throw new HttpError(
+        503,
+        'The server has no AI provider configured. Set OPENAI_API_KEY (or ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY or OLLAMA_BASE_URL) in server/.env',
+        { extra: { code: 'not_configured' } },
+      );
+    }
+  }
+
+  /**
+   * POST /v1/embed: embedding vectors for source search. Same token, privacy
+   * routing and daily budget as the other endpoints; never streams.
+   * @param {IncomingMessage} req
+   * @param {ServerResponse} res
+   * @param {RequestContext} ctx
+   */
+  async function handleEmbed(req, res, ctx) {
+    requireReady(req);
+    const input = validateEmbedRequest(await readJsonBody(req, maxBodyBytes));
+    const decision = routeEmbedding(input.route ?? { provider: 'auto', privacy: 'any' }, available);
+    if (!decision.ok) {
+      throw new HttpError(ROUTE_ERROR_STATUS[decision.code], decision.message, { extra: { code: decision.code } });
+    }
+    const provider = /** @type {Provider} */ (available.find((p) => p.id === decision.provider));
+    ctx.provider = provider.id;
+    if (!provider.capabilities.local) {
+      const allowance = budget.check();
+      if (!allowance.allowed) {
+        throw new HttpError(
+          429,
+          `Today's AI budget is used up (${allowance.used} of ${allowance.limit} tokens). It resets at midnight on the server.`,
+          { headers: { 'Retry-After': String(allowance.retryAfterSec) }, extra: { code: 'budget_exceeded' } },
+        );
+      }
+    }
+    const embed = /** @type {NonNullable<Provider['embed']>} */ (provider.embed);
+    const { value: result, guard } = await callUpstream(res, ctx, provider, (g) => embed(input.texts, g.signal));
+    guard.finish();
+    ctx.usage = result.usage;
+    recordUsage(provider, result.usage);
+    sendJson(res, 200, {
+      vectors: result.vectors,
+      dims: result.vectors[0]?.length ?? 0,
+      provider: provider.id,
+      model: decision.model,
+      usage: result.usage,
+      ...(decision.reason ? { note: decision.reason } : {}),
+    });
+  }
+
+  /**
    * @param {IncomingMessage} req
    * @param {ServerResponse} res
    * @param {'chat' | 'json'} kind
@@ -718,6 +781,10 @@ export function createApp(config) {
       }
       if (method === 'POST' && path === '/v1/json') {
         await handleAi(req, res, 'json', ctx);
+        return;
+      }
+      if (method === 'POST' && path === '/v1/embed') {
+        await handleEmbed(req, res, ctx);
         return;
       }
       discardBody(req);

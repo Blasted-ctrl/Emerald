@@ -19,6 +19,10 @@ const FEATURE_LABELS: Record<string, string> = {
   grading: 'Grading',
   handwriting: 'Handwriting',
   study_plan: 'Study plans',
+  ask: 'Ask Emerald',
+  live: 'Live assistance',
+  embeddings: 'Semantic search',
+  transcription: 'Handwriting reading',
 };
 
 const fmt = new Intl.NumberFormat();

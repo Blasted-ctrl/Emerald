@@ -9,6 +9,7 @@ import {
   Pencil,
   Redo2,
   Slash,
+  Sparkles,
   Square,
   Trash,
   Type,
@@ -34,6 +35,8 @@ type Props = {
   onRecolorSelection: (color: string) => void;
   /** Hides the selected ink behind a recall cover. Omitted where covers are not supported. */
   onCoverSelection?: () => void;
+  /** Asks Emerald about the selected ink (answers go to the suggestion layer). */
+  onAskSelection?: () => void;
 };
 
 const TOOLS: { tool: EditorTool; icon: LucideIcon; label: string }[] = [
@@ -53,7 +56,7 @@ const SHAPES: { tool: 'line' | 'rect' | 'ellipse'; icon: LucideIcon; label: stri
 ];
 
 /** Editing tools for notebooks and PDF annotation. */
-export function InkToolbar({ canUndo, canRedo, hasSelection, onUndo, onRedo, onDeleteSelection, onRecolorSelection, onCoverSelection }: Props) {
+export function InkToolbar({ canUndo, canRedo, hasSelection, onUndo, onRedo, onDeleteSelection, onRecolorSelection, onCoverSelection, onAskSelection }: Props) {
   const { colors } = useTheme();
   const s = useInkSettings();
   const isShape = s.tool === 'line' || s.tool === 'rect' || s.tool === 'ellipse';
@@ -86,6 +89,7 @@ export function InkToolbar({ canUndo, canRedo, hasSelection, onUndo, onRedo, onD
               <Swatch key={c.id} color={c.value} label={`Recolour ${c.label}`} selected={false} onPress={() => onRecolorSelection(c.value)} />
             ))}
             {onCoverSelection ? <IconButton icon={EyeOff} label="Cover for recall practice" onPress={onCoverSelection} /> : null}
+            {onAskSelection ? <IconButton icon={Sparkles} label="Ask Emerald about the selection" onPress={onAskSelection} /> : null}
             <IconButton icon={Trash} label="Delete selection" tone="danger" onPress={onDeleteSelection} />
           </View>
         ) : isEraser ? (

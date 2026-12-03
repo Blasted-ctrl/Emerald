@@ -8,6 +8,7 @@ import { migration006 } from './006_learning';
 import { migration007 } from './007_lab';
 import { migration009 } from './009_progress';
 import { migration010 } from './010_recall';
+import { migration011 } from './011_sources';
 
 export type Migration = {
   version: number;
@@ -30,6 +31,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, name: 'lab experiments and predictions', sql: migration007 },
   { version: 9, name: 'progression: quests, achievements, wallet, cosmetics', sql: migration009 },
   { version: 10, name: 'recall covers on notebook pages', sql: migration010 },
+  { version: 11, name: 'sources, retrieval, job queue and suggestions', sql: migration011 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

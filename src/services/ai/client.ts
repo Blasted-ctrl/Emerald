@@ -37,7 +37,7 @@ export type ServerProvider = {
   label: string;
   tiers: Record<ModelKey, string>;
   models: string[];
-  capabilities: { vision: boolean; structuredOutput: boolean; maxContext: number; local: boolean; reasoningControl?: boolean; cost?: 'paid' | 'free' };
+  capabilities: { vision: boolean; structuredOutput: boolean; maxContext: number; local: boolean; reasoningControl?: boolean; cost?: 'paid' | 'free'; embeddings?: boolean };
 };
 
 export type AiErrorCode =
@@ -329,6 +329,38 @@ function isServerProvider(p: unknown): p is ServerProvider {
     v.models.every((m) => typeof m === 'string') &&
     !!v.capabilities
   );
+}
+
+export type EmbedResult = { vectors: number[][]; dims: number; model: string; provider: string; usage: Usage };
+
+/**
+ * Embeds texts on the server (optional semantic search). `provider` pins the
+ * provider that made the stored vectors, so a query vector is comparable with
+ * them. The privacy setting is always sent; with "Local only" the server never
+ * falls back to a cloud provider.
+ */
+export async function embedTexts(texts: string[], opts: { provider?: string | null; signal?: AbortSignal } = {}): Promise<EmbedResult> {
+  const prefs = routePrefs();
+  const route = { provider: opts.provider ?? prefs.provider, privacy: prefs.privacy };
+  const res = await send('/v1/embed', JSON.stringify({ texts, route }), opts.signal);
+  if (!res.ok) throw await errorFrom(res);
+  let parsed: Partial<EmbedResult>;
+  try {
+    parsed = (await res.json()) as Partial<EmbedResult>;
+  } catch {
+    throw new AiError('server', 'The AI server sent a response that could not be read.');
+  }
+  const vectors = Array.isArray(parsed.vectors) ? parsed.vectors : [];
+  if (vectors.length !== texts.length || typeof parsed.model !== 'string' || typeof parsed.provider !== 'string') {
+    throw new AiError('server', 'The AI server returned embeddings in an unexpected shape. Update the server.');
+  }
+  return {
+    vectors,
+    dims: vectors[0]?.length ?? 0,
+    model: parsed.model,
+    provider: parsed.provider,
+    usage: parsed.usage ?? { inputTokens: null, outputTokens: null },
+  };
 }
 
 /** Short label for the model that answered, e.g. "claude-sonnet-5-5 · anthropic". */

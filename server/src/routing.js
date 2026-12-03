@@ -198,3 +198,54 @@ export function route(task, prefs, available) {
     reason,
   };
 }
+
+/**
+ * Chooses the provider for an embedding request (source search). Same
+ * privacy rule as route(): with "local-only" only local providers are
+ * candidates and there is never a cloud fallback. A provider qualifies when
+ * it has an embedding model configured. A manual provider choice is used when
+ * it qualifies; otherwise the first qualifying provider in preference order.
+ * The app sends the provider that made its stored vectors, so queries are
+ * embedded by the same model whenever that provider is still available.
+ * @param {Prefs} prefs
+ * @param {(ProviderInfo & { embeddingModel?: string | null })[]} available configured providers, in preference order
+ * @returns {{ ok: true, provider: string, label: string, model: string, how: 'manual' | 'auto' | 'fallback', reason: string | null }
+ *   | { ok: false, code: RouteErrorCode, message: string }}
+ */
+export function routeEmbedding(prefs, available) {
+  if (available.length === 0) {
+    return { ok: false, code: 'not_configured', message: 'The server has no AI provider configured.' };
+  }
+  const localOnly = prefs.privacy === 'local-only';
+  const pool = localOnly ? available.filter((p) => p.capabilities.local) : available;
+  const capable = pool.filter((p) => p.capabilities.embeddings && p.embeddingModel);
+  if (capable.length === 0) {
+    if (localOnly) {
+      return {
+        ok: false,
+        code: 'local_only_unavailable',
+        message:
+          'Local only is on, but no local embedding model is configured (set OLLAMA_EMBEDDING_MODEL). Nothing was sent to a cloud provider.',
+      };
+    }
+    return {
+      ok: false,
+      code: 'no_capable_provider',
+      message: 'No configured provider offers embeddings (OpenAI, Gemini, or Ollama with OLLAMA_EMBEDDING_MODEL).',
+    };
+  }
+  const wanted = prefs.provider && prefs.provider !== 'auto' ? prefs.provider : null;
+  const picked = wanted ? capable.find((p) => p.id === wanted) : undefined;
+  if (picked) {
+    return { ok: true, provider: picked.id, label: picked.label, model: /** @type {string} */ (picked.embeddingModel), how: 'manual', reason: null };
+  }
+  const chosen = capable[0];
+  return {
+    ok: true,
+    provider: chosen.id,
+    label: chosen.label,
+    model: /** @type {string} */ (chosen.embeddingModel),
+    how: wanted ? 'fallback' : 'auto',
+    reason: wanted ? `${wanted} cannot make embeddings here` : null,
+  };
+}
