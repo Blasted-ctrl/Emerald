@@ -1,4 +1,5 @@
-import { Maximize2, Minimize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { CircleHelp, Maximize2, Minimize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -130,6 +131,7 @@ function TimeStepperMinutes({ label, minutes, onChange }: { label: string; minut
 
 function RunningPanel() {
   const { colors } = useTheme();
+  const router = useRouter();
   const readout = useFocusReadout();
   const { pause, resume, skip, stop } = useFocusStore();
   const courses = useQuery(() => coursesRepo.list(db(), { includeArchived: true }), ['courses']);
@@ -185,6 +187,7 @@ function RunningPanel() {
               </View>
             ) : null}
           </View>
+          <IconButton icon={CircleHelp} label="Why am I stuck" onPress={() => router.push('/stuck')} />
           <IconButton icon={Maximize2} label="Distraction-free view" onPress={() => setImmersive(true)} />
         </View>
         <Text style={styles.clock} tabular accessibilityRole="timer">

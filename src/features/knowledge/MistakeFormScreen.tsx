@@ -36,8 +36,9 @@ import {
 } from './model';
 
 type Loaded = { courses: Course[]; concepts: Concept[]; mistake: Mistake | null; draft: MistakeInput | null };
+type Params = { id?: string; attemptId?: string; questionId?: string; conceptId?: string; problem?: string; errorType?: string; cause?: string };
 
-async function load(params: { id?: string; attemptId?: string; questionId?: string; conceptId?: string }): Promise<Loaded> {
+async function load(params: Params): Promise<Loaded> {
   const [courses, concepts] = await Promise.all([coursesRepo.list(db()), knowledgeRepo.listConcepts(db())]);
   if (params.id) return { courses, concepts, mistake: await knowledgeRepo.getMistake(db(), params.id), draft: null };
   if (params.attemptId && params.questionId) {
@@ -63,7 +64,13 @@ async function load(params: { id?: string; attemptId?: string; questionId?: stri
     }
   }
   const concept = params.conceptId ? concepts.find((c) => c.id === params.conceptId) : undefined;
-  return { courses, concepts, mistake: null, draft: emptyDraft(concept ? { conceptIds: [concept.id], courseId: concept.courseId } : {}) };
+  // A prefilled draft, e.g. from the Why am I stuck diagnosis.
+  const prefill: Partial<MistakeInput> = {
+    ...(params.problem ? { problem: params.problem } : {}),
+    ...(params.cause ? { suspectedCause: params.cause } : {}),
+    ...(params.errorType && (ERROR_TYPES as readonly string[]).includes(params.errorType) ? { errorType: params.errorType as ErrorType } : {}),
+  };
+  return { courses, concepts, mistake: null, draft: emptyDraft({ ...prefill, ...(concept ? { conceptIds: [concept.id], courseId: concept.courseId } : {}) }) };
 }
 
 function emptyDraft(over: Partial<MistakeInput> = {}): MistakeInput {
@@ -86,8 +93,8 @@ function emptyDraft(over: Partial<MistakeInput> = {}): MistakeInput {
 }
 
 export function MistakeFormScreen() {
-  const params = useLocalSearchParams<{ id?: string; attemptId?: string; questionId?: string; conceptId?: string }>();
-  const data = useQuery(() => load(params), [], [params.id, params.attemptId, params.questionId, params.conceptId]);
+  const params = useLocalSearchParams<Params>();
+  const data = useQuery(() => load(params), [], [params.id, params.attemptId, params.questionId, params.conceptId, params.problem, params.errorType, params.cause]);
   if (data.loading) return null;
   if (!data.data || (params.id && !data.data.mistake)) {
     return (

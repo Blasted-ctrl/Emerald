@@ -151,7 +151,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.9 | Discovery mode (problem first) | ✅ | Tutor mode "Problem-first discovery" (2.19) |
 | 3.10 | Prediction Lab: predict, simulate, compare, explain | ✅ | Reasoned prediction required, graded by the same engines, explain misses; saved runs and side-by-side compare |
 | 3.11 | Mistake Journal: verified versus suspected, reassessment | ✅ | Resolves only after a later independent, hint-free success on or after the reassessment date |
-| 3.12 | Why Am I Stuck: one diagnostic question at a time | ⬜ | |
+| 3.12 | Why Am I Stuck: one diagnostic question at a time | ✅ | Offline diagnosis (works without AI keys): up to 9 questions in working order (comprehension, notation, goal, prerequisite, strategy, representation, calculation, interpretation, transfer), stopping at the first obstacle; "Not sure" counts as the gap. Names the obstacle with ordered next actions, a link where the app can help, and a prefilled mistake-journal entry. From Focus (running timer) and the command palette. The AI tutor also has a why_stuck mode. Tested in tests/stuck |
 | 3.13 | Recall Overlay on notes | ✅ | Lasso ink → Cover; practice mode hides covers, tap to reveal, rate Again–Easy (FSRS schedule per cover); due covers listed on Flashcards and open the notebook in practice at that page. Checked in the browser preview: create, cover, practise, reveal, rate, reload |
 | 3.14 | Infinite canvas | ⬜ | |
 | 3.15 | Bidirectional links and backlinks | ⬜ | |

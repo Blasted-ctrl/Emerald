@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   ClipboardPlus,
   Clock,
+  CircleHelp,
   FilePlus2,
   ListPlus,
   MoonStar,
@@ -34,6 +35,7 @@ const ACTIONS: Command[] = [
   { id: 'new-exam', label: 'Add an exam date', keywords: 'test midterm final', icon: ClipboardPlus, href: '/exam-form' },
   { id: 'new-event', label: 'New calendar event', keywords: 'lecture class meeting schedule repeat', icon: CalendarPlus, href: '/event-form' },
   { id: 'log-study', label: 'Log study time', keywords: 'session manual hours record', icon: Clock, href: '/session-form' },
+  { id: 'stuck', label: 'Why am I stuck?', keywords: 'help diagnose blocked confused problem hint', icon: CircleHelp, href: '/stuck' },
   { id: 'start-focus', label: 'Start a focus session', keywords: 'pomodoro timer stopwatch concentrate', icon: Timer, href: '/focus' },
   {
     id: 'toggle-theme',
