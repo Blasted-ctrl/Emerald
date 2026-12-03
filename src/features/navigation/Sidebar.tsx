@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react-native';
 import { Fragment } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/BrandMark';
@@ -22,6 +22,8 @@ export function Sidebar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const collapsed = useSettingsStore((s) => s.settings.sidebarCollapsed);
   const update = useSettingsStore((s) => s.update);
   const activeRoute = state.routes[state.index]?.name;
+  // Short windows (a tablet in landscape) get denser rows so every destination fits without scrolling.
+  const compact = useWindowDimensions().height < 880;
 
   const go = (d: Destination) => {
     const route = state.routes.find((r) => r.name === d.route);
@@ -88,7 +90,7 @@ export function Sidebar({ state, navigateToTab, insets }: BottomTabBarProps) {
               collapsed ? (
                 <View style={[styles.groupRule, { backgroundColor: colors.hairline }]} />
               ) : (
-                <Text variant="caption" tone="muted" style={styles.groupLabel}>
+                <Text variant="caption" tone="muted" style={[styles.groupLabel, compact && styles.groupLabelCompact]}>
                   {GROUP_LABELS[group]}
                 </Text>
               )
@@ -101,6 +103,7 @@ export function Sidebar({ state, navigateToTab, insets }: BottomTabBarProps) {
                 active={d.route === activeRoute}
                 collapsed={collapsed}
                 onPress={() => go(d)}
+                style={compact ? styles.rowCompact : undefined}
               />
             ))}
           </Fragment>
@@ -182,6 +185,8 @@ const styles = StyleSheet.create({
   wordmark: { letterSpacing: 0.1 },
   scroll: { flex: 1 },
   groupLabel: { marginTop: space[4], marginBottom: 6, paddingLeft: space[3] },
+  groupLabelCompact: { marginTop: space[2], marginBottom: space[1] },
+  rowCompact: { minHeight: 34 },
   groupRule: { height: StyleSheet.hairlineWidth, marginVertical: space[3], marginHorizontal: space[2] },
   row: {
     flexDirection: 'row',

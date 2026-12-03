@@ -35,7 +35,7 @@ describe('portfolio', () => {
     await db.runAsync("INSERT INTO achievement_unlocks (id, unlocked_at) VALUES ('first-hour', ?)", [T + 5]);
     await db.runAsync("INSERT INTO practice_exams (id, title, created_at, updated_at) VALUES ('e1', 'Mock midterm', ?, ?)", [T, T]);
     await db.runAsync("INSERT INTO exam_attempts (id, exam_id, started_at, submitted_at, score, max_score) VALUES ('a1', 'e1', ?, ?, 18, 20), ('a2', 'e1', ?, ?, 10, 20)", [T, T + 10, T, T + 20]);
-    const titles = new Map([['first-hour', 'First hour']]);
+    const titles = new Map([['first-hour', { title: 'First hour', description: 'Log one hour of study' }]]);
     const ms = await portfolioRepo.milestones(db, titles);
     expect(ms.map((m) => m.key).sort()).toEqual(['achievement:first-hour', 'exam_attempt:a1', 'lab_experiment:l1']);
     expect(ms.find((m) => m.sourceKind === 'exam_attempt')!.title).toBe('90% on Mock midterm');

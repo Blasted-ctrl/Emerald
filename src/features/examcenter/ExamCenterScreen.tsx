@@ -601,7 +601,7 @@ function ObjectivesCard({ data }: { data: ExamCenterData }) {
       </View>
       {data.objectives.slice(0, 12).map((o) => (
         <View key={o.id} style={styles.listRow} accessibilityLabel={`${o.name}: ${stages.filter((s) => o.stages[s]).map((s) => labels[s]).join(', ') || 'not started'}`}>
-          <Text style={{ flex: 1 }} numberOfLines={1}>
+          <Text style={{ flex: 1 }} numberOfLines={2}>
             {o.name}
           </Text>
           {stages.map((s) => (

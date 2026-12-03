@@ -192,7 +192,7 @@ export const portfolioRepo = {
    * resolved mistakes, strong exam attempts, concepts at Proficient or
    * Mastered, unlocked achievements and saved Lab experiments.
    */
-  async milestones(db: SqlDatabase, achievementTitles: ReadonlyMap<string, string>): Promise<Milestone[]> {
+  async milestones(db: SqlDatabase, achievements: ReadonlyMap<string, { title: string; description?: string }>): Promise<Milestone[]> {
     const kept = new Set(
       (await db.getAllAsync<{ k: string }>("SELECT source_kind || ':' || source_id AS k FROM portfolio_entries WHERE source_id IS NOT NULL")).map((r) => r.k),
     );
@@ -259,9 +259,9 @@ export const portfolioRepo = {
 
     const unlocks = await db.getAllAsync<{ id: string; unlocked_at: number }>('SELECT id, unlocked_at FROM achievement_unlocks');
     for (const u of unlocks) {
-      const title = achievementTitles.get(u.id);
-      if (!title) continue;
-      out.push({ key: `achievement:${u.id}`, sourceKind: 'achievement', sourceId: u.id, kind: 'other', title, detail: 'Achievement', occurredAt: u.unlocked_at, courseId: null, conceptId: null });
+      const a = achievements.get(u.id);
+      if (!a) continue;
+      out.push({ key: `achievement:${u.id}`, sourceKind: 'achievement', sourceId: u.id, kind: 'other', title: a.title, detail: a.description ? `Achievement: ${a.description.charAt(0).toLowerCase()}${a.description.slice(1)}` : 'Achievement', occurredAt: u.unlocked_at, courseId: null, conceptId: null });
     }
 
     const lab = await db.getAllAsync<{ id: string; title: string; created_at: number }>('SELECT id, title, created_at FROM lab_experiments');

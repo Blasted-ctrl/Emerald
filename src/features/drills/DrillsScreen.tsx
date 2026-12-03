@@ -56,6 +56,9 @@ export function DrillsScreen() {
   const router = useRouter();
   const { twoColumns } = useLayout();
   const [kind, setKind] = useState<DrillKind>('strategy');
+  const [gridWidth, setGridWidth] = useState(0);
+  // Two equal columns that meet both content edges.
+  const tileWidth = twoColumns && gridWidth ? (gridWidth - space[3]) / 2 : undefined;
   const { data } = useQuery(loadDrills, ['knowledge', 'practice']);
   const stats = new Map((data?.stats[kind] ?? []).map((s) => [s.category, s]));
   const categories = categoriesFor(kind);
@@ -92,11 +95,11 @@ export function DrillsScreen() {
           </Text>
           <Button label="Mixed session" variant="primary" icon={Shuffle} onPress={() => start()} />
         </View>
-        <View style={[styles.grid, twoColumns && styles.gridWide]}>
+        <View style={[styles.grid, twoColumns && styles.gridWide]} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
           {categories.map((c) => {
             const s = stats.get(c.id);
             return (
-              <PressableScale key={c.id} accessibilityRole="button" accessibilityLabel={`${c.label}. Start`} onPress={() => start(c.id)} style={[styles.tile, twoColumns && styles.tileWide]}>
+              <PressableScale key={c.id} accessibilityRole="button" accessibilityLabel={`${c.label}. Start`} onPress={() => start(c.id)} style={tileWidth ? { width: tileWidth } : undefined}>
                 <Card style={{ flex: 1 }}>
                   <View style={styles.tileHead}>
                     <Text variant="bodyMedium" style={{ flex: 1 }}>
@@ -172,8 +175,6 @@ const styles = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: space[4], flexWrap: 'wrap' },
   grid: { gap: space[3] },
   gridWide: { flexDirection: 'row', flexWrap: 'wrap' },
-  tile: {},
-  tileWide: { width: '48.5%' },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   splitRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 44, flexWrap: 'wrap' },
 });

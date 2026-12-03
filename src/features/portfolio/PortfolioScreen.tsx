@@ -19,12 +19,12 @@ import { groupByMonth, KIND_ICONS } from './kinds';
 type View_ = 'kept' | 'suggested';
 type KindFilter = 'all' | PortfolioKind;
 
-const ACHIEVEMENT_TITLES: ReadonlyMap<string, string> = new Map(ACHIEVEMENTS.map((a) => [a.id, a.title]));
+const ACHIEVEMENT_INFO = new Map(ACHIEVEMENTS.map((a) => [a.id, { title: a.title, description: a.description }]));
 
 async function load() {
   const [entries, milestones, collections] = await Promise.all([
     portfolioRepo.list(db()),
-    portfolioRepo.milestones(db(), ACHIEVEMENT_TITLES),
+    portfolioRepo.milestones(db(), ACHIEVEMENT_INFO),
     portfolioRepo.collections(db()),
   ]);
   return { entries, milestones, collections };
