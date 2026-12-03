@@ -54,7 +54,7 @@ A row is never marked ✅ just because a screen exists.
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG | 🟡 | RESEARCH.md done (63 verified references); the rest follow as their systems land |
-| 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | 🟡 | Sidebar regrouped (Home, Notes, Documents · Study · You); "Open on Notes" setting. Lab, Knowledge, Profile join as they are built |# Emerald implementation status |
+| 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | ✅ | Sidebar: Home, Notes · Study · Explore (Knowledge, Lab) · You (Profile, Analytics) · Settings; Documents folded into Notes; "Open on Notes" setting. Fits a landscape tablet (800 pt) |
 | 2.3 | Palette dark #101412/#191F1C, light #F7F9F7/white; custom accents; independent paper colours | ✅ | 5 accents (contrast-tested ≥4.5:1, tests/theme/contrast.test.ts); paper tones white/ivory/mint/grey |
 | 2.4 | Original geometric faceted icon (SVG) + adaptive Android icon | ✅ | assets/brand/*.svg (emerald-cut gem, 8 crown facets + table); rendered PNGs; same mark in the sidebar |
 | 2.5 | Reduced motion respected everywhere | ✅ | Reanimated animations follow the system setting by default; press scale and dashboard/flashcard entrances check it explicitly |
@@ -94,13 +94,13 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.27 | Versioned, validated visualisation schema and trusted renderers | ⬜ | |
-| 2.28 | Plots: 2D function, parametric, polar, with sliders | ⬜ | |
-| 2.29 | Vector fields, phase portraits, ODE solver | ⬜ | |
-| 2.30 | Matrices and transformations, eigenvectors | ⬜ | |
-| 2.31 | Engineering: mass-spring-damper, RC/RL/RLC, signals, logic gates, truth tables, flip-flops, counters, FSMs | ⬜ | |
-| 2.32 | CS: arrays, stacks, queues, linked lists, trees, graphs, hashes, sorting and searching, recursion, DP, LRU | ⬜ | |
-| 2.33 | Play / pause / step / back / reset / speed controls | ⬜ | |
+| 2.27 | Versioned, validated visualisation schema and trusted renderers | ✅ | Schema v1, 13 types, hand-written validator (ranges, NaN, sample and work limits, undeclared variables); only ExperimentView's closed switch draws |
+| 2.28 | Plots: 2D function, parametric, polar, with sliders | ✅ | Function explorer (4 curves, derivative, Simpson area, seeded equivalence check), parametric, polar. Checked in the browser preview |
+| 2.29 | Vector fields, phase portraits, ODE solver | ✅ | RK4 trajectories, fixed-point classification, slope field with exact solution and error readout |
+| 2.30 | Matrices and transformations, eigenvectors | ✅ | 2×2 grid transform, eigenvectors (real, repeated, complex), determinant |
+| 2.31 | Engineering: mass-spring-damper, RC/RL/RLC, signals, logic gates, truth tables, flip-flops, counters, FSMs | 🟡 | All except signals (Fourier is 3.16). MSD checked in the browser preview |
+| 2.32 | CS: arrays, stacks, queues, linked lists, trees, graphs, hashes, sorting and searching, recursion, DP, LRU | 🟡 | Sorting, searching, stack, queue, linked list, BST, LRU. Graphs, hashing, recursion and DP not yet |
+| 2.33 | Play / pause / step / back / reset / speed controls | ✅ | Step player shared by algorithms, logic and simulations |
 | 2.34 | Code editor and isolated execution with limits and cancellation | ⬜ | Runs in a sandbox, never AI code on the host |
 | 2.35 | Embeddable blocks in notes | ⬜ | |
 | 2.36 | Manim companion (optional) | ⛔ | Needs Python and Manim on the PC; documented only |
@@ -109,14 +109,14 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.37 | Concepts, typed edges, evidence, mastery tables | ⬜ | |
-| 2.38 | Interpretable model (BKT-style) with uncertainty; unassessed is not the same as weak | ⬜ | |
-| 2.39 | Error taxonomy and user correction | ⬜ | |
-| 2.40 | Seven mastery levels, Unexplored to Mastered; mastery needs transfer plus retention | ⬜ | |
-| 2.41 | Knowledge graph view: zoom, pan, filter, node detail | ⬜ | |
+| 2.37 | Concepts, typed edges, evidence, mastery tables | ✅ | Migration 6; flashcard reviews and graded exam answers record evidence in the same transaction; backfill from history |
+| 2.38 | Interpretable model (BKT-style) with uncertainty; unassessed is not the same as weak | ✅ | BKT with help/hint-adjusted guess and difficulty-adjusted slip, Beta uncertainty with 90-day decay; null estimate without evidence |
+| 2.39 | Error taxonomy and user correction | ✅ | Mistake journal: error type, suspected vs verified, cause, sources |
+| 2.40 | Seven mastery levels, Unexplored to Mastered; mastery needs transfer plus retention | ✅ | Rules in LEARNING_ENGINE.md; Mastered needs independent transfer plus a success 7+ days later |
+| 2.41 | Knowledge graph view: zoom, pan, filter, node detail | ✅ | Seeded layout normalised for readable spacing; level filters, edge legend toggles, side-panel detail. Checked in the browser preview |
 | 2.42 | Assessment types: explain, derive, spot the error, predict, and others; editable blueprints | 🟡 | Existing question types only |
 | 2.43 | Readiness with uncertainty, no guaranteed grades | ⬜ | |
-| 2.44 | Inspect, edit, export and delete learning data | ⬜ | |
+| 2.44 | Inspect, edit, export and delete learning data | ✅ | Evidence timeline with delete, JSON export, per-concept and full clear with confirmation |
 
 ### M6 Progression
 
@@ -149,8 +149,8 @@ A row is never marked ✅ just because a screen exists.
 | 3.7 | Strategy recognition practice, tracked separately from execution | ⬜ | |
 | 3.8 | Mathematical literacy drills | ⬜ | |
 | 3.9 | Discovery mode (problem first) | ✅ | Tutor mode "Problem-first discovery" (2.19) |
-| 3.10 | Prediction Lab: predict, simulate, compare, explain | ⬜ | Uses Lab engines |
-| 3.11 | Mistake Journal: verified versus suspected, reassessment | ⬜ | |
+| 3.10 | Prediction Lab: predict, simulate, compare, explain | ✅ | Reasoned prediction required, graded by the same engines, explain misses; saved runs and side-by-side compare |
+| 3.11 | Mistake Journal: verified versus suspected, reassessment | ✅ | Resolves only after a later independent, hint-free success on or after the reassessment date |
 | 3.12 | Why Am I Stuck: one diagnostic question at a time | ⬜ | |
 | 3.13 | Recall Overlay on notes | ✅ | Lasso ink → Cover; practice mode hides covers, tap to reveal, rate Again–Easy (FSRS schedule per cover); due covers listed on Flashcards and open the notebook in practice at that page. Checked in the browser preview: create, cover, practise, reveal, rate, reload |
 | 3.14 | Infinite canvas | ⬜ | |
@@ -161,7 +161,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.19 | Portfolio | ⬜ | |
 | 3.20 | Formula and theorem library | ⬜ | |
 | 3.21 | Smart sessions of 5, 15, 30 or 60 minutes | ⬜ | |
-| 3.22 | Confidence calibration | ⬜ | |
+| 3.22 | Confidence calibration | 🟡 | Descriptive calibration (Brier, over/underconfidence, hint reliance) from confidence ratings on evidence; not yet asked for during practice |
 | 3.23–3.39 | Notes QoL: favourite pens, eyedropper, scribble erase, shape snap, ruler, laser, page bookmarks, outline, hyperlinks, multi-note tabs, recently closed, session restore, covers, stamps, version history, S Pen actions | ⬜ | Taken in small slices |
 | 3.40 | Command palette + keyboard shortcuts | 🟡 | Search doubles as a command palette (create, import, focus, theme, sidebar, every destination). Formula/Ask Emerald/graph commands join as those land |
 | 3.41 | Saved workspaces | ⬜ | |
@@ -175,7 +175,7 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 4.1 | Typed edges with explanation, evidence, confidence and references | ⬜ | Shares tables with 2.37 |
+| 4.1 | Typed edges with explanation, evidence, confidence and references | ✅ | 10 edge types; vague explanations rejected; prerequisite cycles blocked; suggested/accepted status ready for AI suggestions |
 | 4.2 | Explore connections from notes, tutor, assessments and simulations | ⬜ | |
 | 4.3 | Concept Translator (representations) | ⬜ | |
 | 4.4 | Bridge Builder | ✅ | Tutor mode: shared structure, where the analogy breaks, a transfer question |
