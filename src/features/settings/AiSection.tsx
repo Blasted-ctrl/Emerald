@@ -19,6 +19,8 @@ const FEATURE_LABELS: Record<string, string> = {
   grading: 'Grading',
   handwriting: 'Handwriting',
   study_plan: 'Study plans',
+  studio: 'Studio',
+  audio_question: 'Audio questions',
 };
 
 const fmt = new Intl.NumberFormat();

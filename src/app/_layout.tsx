@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, OverlayHost, Text } from '@/components/ui';
 import { db, openDatabase } from '@/database/client';
 import { installPreviewSeed } from '@/dev/previewSeed';
+import { studioRepo } from '@/database/repositories/studio';
 import { tutorRepo } from '@/database/repositories/tutor';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
@@ -50,6 +51,7 @@ async function bootApp(): Promise<BootState> {
     await useAiConnection.getState().load();
     await useReminderPrefs.getState().load();
     await tutorRepo.recoverInterrupted(db());
+    await studioRepo.recoverInterrupted(db());
     await useFocusStore.getState().restore();
     await useSessionPlanStore.getState().restore();
     configureNotifications().catch(() => undefined);

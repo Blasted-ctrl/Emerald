@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenText, ChevronLeft, MessageSquare, Plus, Sparkles } from 'lucide-react-native';
+import { BookOpenText, ChevronLeft, Library, MessageSquare, Plus, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,6 +85,7 @@ export function TutorScreen() {
 type SidebarTab = 'chats' | 'guides';
 
 function Sidebar({ selectedId, onSelect, onCreate }: { selectedId: ID | null; onSelect: (id: ID) => void; onCreate: () => void }) {
+  const router = useRouter();
   const [tab, setTab] = useState<SidebarTab>('chats');
   const { data: conversations } = useQuery(() => tutorRepo.list(db()), ['conversations']);
   const { data: guides } = useQuery(() => tutorRepo.listGuides(db()), ['conversations']);
@@ -94,6 +95,7 @@ function Sidebar({ selectedId, onSelect, onCreate }: { selectedId: ID | null; on
         <Text variant="heading" style={{ flex: 1 }}>
           AI Tutor
         </Text>
+        <Button label="Studio" icon={Library} size="sm" onPress={() => router.push('/tutor/studio')} accessibilityHint="Guides, formula sheets, audio lessons and projects" />
         <Button label="New" icon={Plus} size="sm" variant="primary" onPress={onCreate} />
       </View>
       <TabStrip
@@ -117,7 +119,7 @@ function Sidebar({ selectedId, onSelect, onCreate }: { selectedId: ID | null; on
           guides.map((g) => <GuideRow key={g.id} guide={g} />)
         ) : guides ? (
           <Text variant="small" tone="muted" style={styles.emptyNote}>
-            Use the Study guide mode, or save any answer as a guide.
+            Use the Study guide mode, or save any answer as a guide. The Studio makes guides, formula sheets, audio lessons and more.
           </Text>
         ) : null}
       </ScrollView>

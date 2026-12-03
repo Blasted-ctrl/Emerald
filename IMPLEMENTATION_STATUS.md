@@ -141,8 +141,8 @@ A row is never marked ✅ just because a screen exists.
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 3.1 | COMPETITIVE_ANALYSIS.md | ✅ | 21 apps; synthesis table mapped to backlog rows; product facts web-checked |
-| 3.2 | Studio: source-linked guides, formula sheets, glossaries, FAQs, mind maps, comparisons; settings; cached; regenerate | 🟡 | Study guides exist |
-| 3.3 | Audio lessons and podcasts: scripts first, then TTS playback with chapters, speed, transcript | ⬜ | Device TTS. Remote TTS needs a key |
+| 3.2 | Studio: source-linked guides, formula sheets, glossaries, FAQs, mind maps, comparisons; settings; cached; regenerate | 🟡 | Tutor → Studio (also the command palette; no new sidebar entry). Six revision kinds from PDFs, notebook pages or a topic, with level, length, emphasis, rigor and prior-knowledge settings. Strict JSON schemas and hand-written validators (citations kept only for pages actually sent, LaTeX cleaned, mind map rebuilt as a tree). Stored in SQLite (migration 13) with an inputs hash (notebook page edits change it) and prompt version: same inputs open the saved copy, stale copies show a banner, regenerate keeps one undo. Search, filters; older tutor study guides listed alongside. Validators, cache keys and repository tested. ⛔ Never run against a live provider. Not checked on the emulator or tablet |
+| 3.3 | Audio lessons and podcasts: scripts first, then TTS playback with chapters, speed, transcript | 🟡 | Six formats (lecture, discussion, review, exam prep, guided problem, refresher); cited, chaptered script validated first, then played with expo-speech: chapters, 0.75–1.75× speed, seek, bookmarks, checkpoint pauses, transcript with tap-to-seek, position saved. Times are word-count estimates; Android cannot pause speech, so resume restarts the current sentence. Script chaptering and timeline tested. ⛔ Needs a new development build (expo-speech); voices, playback and background behaviour unverified on the tablet. Remote TTS not done |
 | 3.4 | Lecture Time Machine: recording indicator, timestamped ink, replay, tap ink to seek | ⬜ | ⛔ Microphone behaviour needs the device |
 | 3.5 | Syllabus extraction, confirmed before anything is created, deduplicated | ⬜ | |
 | 3.6 | Exam Command Center | 🟡 | Exam detail and study plans exist |
@@ -177,10 +177,10 @@ A row is never marked ✅ just because a screen exists.
 |---|---|---|---|
 | 4.1 | Typed edges with explanation, evidence, confidence and references | ✅ | 10 edge types; vague explanations rejected; prerequisite cycles blocked; suggested/accepted status ready for AI suggestions |
 | 4.2 | Explore connections from notes, tutor, assessments and simulations | ⬜ | |
-| 4.3 | Concept Translator (representations) | ⬜ | |
+| 4.3 | Concept Translator (representations) | 🟡 | Verbal, symbolic, graphical, numerical and analogy views with exactness and limits; forced representations are omitted with a reason; translation exercises. Graphs only through the Lab visualisation validator (no AI code is run). Opens from a Knowledge concept. Validator tested. ⛔ Never run against a live provider; not checked on a device |
 | 4.4 | Bridge Builder | ✅ | Tutor mode: shared structure, where the analogy breaks, a transfer question |
-| 4.5 | Build It projects with milestones, hints and tests | ⬜ | |
-| 4.6 | Reverse Engineering, What If, Concept DNA | ⬜ | |
-| 4.7 | Interactive audio: pause and ask the tutor about the current segment | ⬜ | With 3.3 |
+| 4.5 | Build It projects with milestones, hints and tests | 🟡 | Milestones unlock in order; progressive hints; numeric (tolerance), exact and self-confirmed checks; reflection; completion can be recorded as Knowledge evidence. Long solution code is stripped by the validator. Milestone logic tested. Code is not run in the app; checks compare the learner's reported output. ⛔ Never run against a live provider; not checked on a device |
+| 4.6 | Reverse Engineering, What If, Concept DNA | 🟡 | Reverse engineering: staged observe, answer, reveal, then principles. What if: predict before reveal, self-rated. Concept DNA: components as a checked DAG, compared with the learner model (unassessed is never called weak) into review, check and skip lists; quick checks record evidence; missing components can be added to Knowledge as suggested prerequisites. Lab links only to catalogue ids. Diagnosis and validators tested. ⛔ Never run against a live provider; not checked on a device |
+| 4.7 | Interactive audio: pause and ask the tutor about the current segment | 🟡 | Ask pauses playback and streams a tutor answer grounded in the transcript around the current segment and the lesson's sources; questions are saved inline in the transcript, interrupted ones marked failed on restart. Clear notice when the AI server is not set up. ⛔ Never run against a live provider; device audio unverified |
 | 4.8 | Invent It Yourself, with history labelled as documented or hypothetical | ✅ | Tutor mode; documented history versus plausible reconstruction is labelled |
 | 4.9 | Tutor prompt expansion | ✅ | With 2.18 |

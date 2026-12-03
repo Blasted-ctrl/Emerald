@@ -23,6 +23,7 @@ export type Table =
   | 'recall'
   | 'knowledge'
   | 'formulas'
+  | 'studio'
   | 'settings';
 
 type DataState = {
@@ -48,6 +49,7 @@ const zero = (): Record<Table, number> => ({
   recall: 0,
   knowledge: 0,
   formulas: 0,
+  studio: 0,
   settings: 0,
 });
 

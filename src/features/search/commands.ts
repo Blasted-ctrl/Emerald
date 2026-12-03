@@ -6,6 +6,7 @@ import {
   CircleHelp,
   SquareFunction,
   FilePlus2,
+  Library,
   ListPlus,
   MoonStar,
   NotebookPen,
@@ -39,6 +40,7 @@ const ACTIONS: Command[] = [
   { id: 'stuck', label: 'Why am I stuck?', keywords: 'help diagnose blocked confused problem hint', icon: CircleHelp, href: '/stuck' },
   { id: 'verify', label: 'Check my maths', keywords: 'verify equivalent simplify derivative solve solutions units dimensions', icon: SquareFunction, href: '/verify' },
   { id: 'start-focus', label: 'Start a focus session', keywords: 'pomodoro timer stopwatch concentrate', icon: Timer, href: '/focus' },
+  { id: 'open-studio', label: 'Open the Studio', keywords: 'study guide formula sheet glossary faq mind map comparison audio lesson podcast translator build project reverse engineering what if concept dna', icon: Library, href: '/tutor/studio' },
   {
     id: 'toggle-theme',
     label: 'Switch between light and dark',
