@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   BookOpen,
   CalendarDays,
   ChartColumn,
@@ -38,6 +39,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { route: 'lab', href: '/lab', label: 'Lab', icon: FlaskConical, group: 'explore' },
   { route: 'formulas', href: '/formulas', label: 'Formulas', icon: Sigma, group: 'explore' },
   { route: 'profile', href: '/profile', label: 'Profile', icon: Gem, group: 'insight' },
+  { route: 'portfolio', href: '/portfolio', label: 'Portfolio', icon: BookMarked, group: 'insight' },
   { route: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn, group: 'insight' },
   { route: 'settings', href: '/settings', label: 'Settings', icon: Settings, group: 'system' },
 ];

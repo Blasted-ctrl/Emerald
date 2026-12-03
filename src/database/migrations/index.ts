@@ -10,6 +10,7 @@ import { migration009 } from './009_progress';
 import { migration010 } from './010_recall';
 import { migration013 } from './013_studio';
 import { migration015 } from './015_formulas';
+import { migration016 } from './016_portfolio';
 
 export type Migration = {
   version: number;
@@ -34,6 +35,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 10, name: 'recall covers on notebook pages', sql: migration010 },
   { version: 13, name: 'studio outputs, audio questions and learner progress', sql: migration013 },
   { version: 15, name: 'formula and theorem library', sql: migration015 },
+  { version: 16, name: 'portfolio', sql: migration016 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

@@ -12,6 +12,7 @@ import { coursesRepo } from '@/database/repositories/courses';
 import { examsRepo } from '@/database/repositories/exams';
 import { flashcardsRepo } from '@/database/repositories/flashcards';
 import { knowledgeRepo } from '@/database/repositories/knowledge';
+import { portfolioRepo } from '@/database/repositories/portfolio';
 import { studySessionsRepo } from '@/database/repositories/studySessions';
 import { useDataStore, type Table } from '@/stores/dataStore';
 import { addDays, atMinutes, startOfDay } from '@/utils/date';
@@ -97,8 +98,31 @@ export async function seedPreview(now = Date.now()): Promise<string> {
   return 'Preview data added.';
 }
 
+/** Adds a few portfolio entries when the portfolio is empty. */
+export async function seedPortfolio(now = Date.now()): Promise<string> {
+  const d = db();
+  const n = await d.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_entries');
+  if ((n?.n ?? 0) > 0) return 'Portfolio already has entries.';
+  const course = await d.getFirstAsync<{ id: string }>("SELECT id FROM courses WHERE code = 'MATH 152'");
+  const phys = await d.getFirstAsync<{ id: string }>("SELECT id FROM courses WHERE code = 'PHYS 201'");
+  const entries = [
+    { kind: 'derivation', title: 'Ratio test from the geometric series', body: 'Compared the tail with a geometric series of ratio r < 1 and bounded the remainder; the limit form follows from choosing r between L and 1.', courseId: course?.id ?? null, collection: 'Series', occurredAt: now - 2 * DAY },
+    { kind: 'simulation', title: 'Damped pendulum against the small-angle model', body: 'Ran the Lab pendulum at 10°, 30° and 60°. The period drifts above 2π√(L/g) by about 7% at 60°.', courseId: phys?.id ?? null, collection: 'Lab work', occurredAt: now - 9 * DAY },
+    { kind: 'solution', title: 'Problem set 6, question 4: conditional convergence', body: 'Showed the alternating harmonic series rearranges to any sum; used the Riemann rearrangement argument with partial sums.', courseId: course?.id ?? null, collection: 'Series', occurredAt: now - 34 * DAY },
+    { kind: 'explanation', title: 'Why energy is conserved in SHM', body: 'Wrote a one-page explanation for the study group: the restoring force is conservative, so kinetic and potential energy trade without loss.', courseId: phys?.id ?? null, collection: '', occurredAt: now - 40 * DAY },
+  ] as const;
+  for (const e of entries) await portfolioRepo.create(d, { ...e, conceptId: null }, now);
+  const first = await d.getFirstAsync<{ id: string }>('SELECT id FROM portfolio_entries ORDER BY occurred_at DESC LIMIT 1');
+  if (first) await portfolioRepo.setPinned(d, first.id, true);
+  useDataStore.getState().invalidate('portfolio');
+  return 'Portfolio entries added.';
+}
+
 /** Exposes the seeder to the browser console in development builds only. */
 export function installPreviewSeed() {
   if (!__DEV__ || Platform.OS !== 'web') return;
-  (globalThis as { __emeraldSeed?: () => Promise<string> }).__emeraldSeed = () => seedPreview();
+  (globalThis as { __emeraldSeed?: () => Promise<string> }).__emeraldSeed = async () => {
+    const base = await seedPreview();
+    return `${base} ${await seedPortfolio()}`;
+  };
 }
