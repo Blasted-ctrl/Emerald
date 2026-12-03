@@ -1,4 +1,9 @@
+import { LEVEL_LABELS, LEVELS } from '@/features/knowledge/model/types';
+
 import type { SqlDatabase } from '../types';
+
+/** Level label from the derived mastery cache, for concept subtitles. */
+const LEVEL_CASE = `CASE mc.level ${LEVELS.map((l) => `WHEN '${l}' THEN '${LEVEL_LABELS[l]}'`).join(' ')} END`;
 
 export type SearchKind =
   | 'course'
@@ -7,7 +12,8 @@ export type SearchKind =
   | 'notebook'
   | 'document'
   | 'flashcard'
-  | 'conversation';
+  | 'conversation'
+  | 'concept';
 
 export type SearchResult = {
   kind: SearchKind;
@@ -85,6 +91,15 @@ export async function searchAll(db: SqlDatabase, rawQuery: string): Promise<Sear
       FROM ai_conversations ac LEFT JOIN courses c ON c.id = ac.course_id
       WHERE ac.title LIKE ?1 ${esc}
          OR EXISTS (SELECT 1 FROM ai_messages m WHERE m.conversation_id = ac.id AND m.content LIKE ?1 ${esc})
+      LIMIT ${PER_KIND_LIMIT}
+    )
+    UNION ALL SELECT * FROM (
+      SELECT 'concept', k.id, k.name,
+             NULLIF(TRIM(COALESCE(${LEVEL_CASE}, '') || CASE WHEN mc.level IS NOT NULL AND co.name IS NOT NULL THEN ' · ' ELSE '' END || COALESCE(co.name, '')), ''),
+             co.id, co.color, NULL
+      FROM concepts k LEFT JOIN courses co ON co.id = k.course_id
+      LEFT JOIN mastery_cache mc ON mc.concept_id = k.id
+      WHERE k.name LIKE ?1 ${esc} OR k.description LIKE ?1 ${esc} OR k.domain LIKE ?1 ${esc}
       LIMIT ${PER_KIND_LIMIT}
     )`;
 

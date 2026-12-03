@@ -12,6 +12,7 @@ import { startOfDay } from '@/utils/date';
 import { createId } from '@/utils/id';
 
 import type { SqlDatabase } from '../types';
+import { recordFlashcardEvidence, removeFlashcardEvidence } from './learningEvidence';
 
 export type Deck = {
   id: ID;
@@ -452,6 +453,7 @@ export const flashcardsRepo = {
           JSON.stringify(previous),
         ],
       );
+      await recordFlashcardEvidence(db, { reviewId: id, cardId: card.id, grade, previousState: card.state, lastReviewAt: card.lastReviewAt, reviewedAt: now });
     });
     return id;
   },
@@ -467,6 +469,7 @@ export const flashcardsRepo = {
     await db.transaction(async () => {
       await db.runAsync(`UPDATE flashcards SET ${SRS_COLUMNS}, updated_at = ? WHERE id = ?`, [...srsParams(previous), now, row.card_id]);
       await db.runAsync('DELETE FROM flashcard_reviews WHERE id = ?', [reviewId]);
+      await removeFlashcardEvidence(db, reviewId);
     });
   },
 

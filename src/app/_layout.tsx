@@ -130,6 +130,10 @@ function AppStack() {
         <Stack.Screen name="session-form" options={modal} />
         <Stack.Screen name="notebook-form" options={modal} />
         <Stack.Screen name="document-form" options={modal} />
+        <Stack.Screen name="concept-form" options={modal} />
+        <Stack.Screen name="concept-edge-form" options={modal} />
+        <Stack.Screen name="evidence-form" options={modal} />
+        <Stack.Screen name="mistake-form" options={modal} />
         <Stack.Screen name="search" options={modal} />
         <Stack.Screen name="more" options={modal} />
         <Stack.Screen name="notebook/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />

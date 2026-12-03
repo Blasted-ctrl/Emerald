@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutDashboard,
   NotebookPen,
+  Network,
   Settings,
   Sparkles,
   Timer,
@@ -32,6 +33,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { route: 'flashcards', href: '/flashcards', label: 'Flashcards', icon: Layers, group: 'study' },
   { route: 'calendar', href: '/calendar', label: 'Calendar', icon: CalendarDays, group: 'study' },
   { route: 'focus', href: '/focus', label: 'Focus', icon: Timer, group: 'study' },
+  { route: 'knowledge', href: '/knowledge', label: 'Knowledge', icon: Network, group: 'explore' },
   { route: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn, group: 'insight' },
   { route: 'settings', href: '/settings', label: 'Settings', icon: Settings, group: 'system' },
 ];

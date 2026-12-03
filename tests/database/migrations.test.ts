@@ -34,6 +34,12 @@ const REQUIRED_TABLES = [
   'ai_usage',
   'study_guides',
   'document_page_text',
+  'concepts',
+  'concept_edges',
+  'learning_evidence',
+  'mistakes',
+  'mistake_concepts',
+  'mastery_cache',
 ];
 
 describe('migrations', () => {
