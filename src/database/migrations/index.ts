@@ -3,6 +3,7 @@ import { migration001 } from './001_initial';
 import { migration002 } from './002_ink_annotations';
 import { migration003 } from './003_study_ai';
 import { migration004 } from './004_calendar';
+import { migration009 } from './009_progress';
 
 export type Migration = {
   version: number;
@@ -20,6 +21,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: 'ink annotations and document text', sql: migration002 },
   { version: 3, name: 'AI tutor, flashcards and practice exams', sql: migration003 },
   { version: 4, name: 'calendar events, reminders and study plans', sql: migration004 },
+  { version: 9, name: 'progression: quests, achievements, wallet, cosmetics', sql: migration009 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

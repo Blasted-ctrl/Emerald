@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { db } from '@/database/client';
 import { settingsRepo } from '@/database/repositories/settings';
+import { progressRepo } from '@/database/repositories/progress';
 import { studySessionsRepo } from '@/database/repositories/studySessions';
 import {
   advance,
@@ -17,6 +18,8 @@ import {
 } from '@/features/focus/timer';
 import { cancelScheduled, scheduleAt } from '@/services/notifications';
 import type { FocusDefaults, ID } from '@/types/models';
+import { xpForDay } from '@/features/progress/rules';
+import { addDays, startOfDay } from '@/utils/date';
 import { createId } from '@/utils/id';
 
 import { mutate } from './dataStore';
@@ -75,6 +78,16 @@ async function rescheduleNotification(state: FocusState | null) {
   await settingsRepo.setRaw(db(), NOTIFICATION_KEY, id);
 }
 
+/** Today's XP, used to show what a finished session earned (after daily caps). */
+async function xpToday(now: number): Promise<number> {
+  try {
+    const days = await progressRepo.activity(db(), startOfDay(now), addDays(startOfDay(now), 1));
+    return days.length ? xpForDay(days[0]!).total : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const useFocusStore = create<FocusStore>((set, get) => {
   /** Single write path: persist, reschedule, record, publish. */
   const commit = async (next: FocusState | null, recorded: RecordedWork[] = []) => {
@@ -122,9 +135,14 @@ export const useFocusStore = create<FocusStore>((set, get) => {
     stop: async () => {
       const s = get().active;
       if (!s) return;
-      const work = stopState(s, Date.now());
+      const now = Date.now();
+      const work = stopState(s, now);
+      const before = work ? await xpToday(now) : 0;
       await commit(null, work ? [work] : []);
-      if (work) showToast({ message: `Logged ${Math.round(work.seconds / 60)} min of study` });
+      if (work) {
+        const gained = (await xpToday(now)) - before;
+        showToast({ message: `Logged ${Math.round(work.seconds / 60)} min of study${gained > 0 ? ` (+${gained} XP)` : ''}` });
+      }
     },
 
     sync: async () => {
