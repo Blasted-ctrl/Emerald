@@ -4,6 +4,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   FileText,
+  FlaskConical,
   Layers,
   LayoutDashboard,
   NotebookPen,
@@ -32,6 +33,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { route: 'flashcards', href: '/flashcards', label: 'Flashcards', icon: Layers, group: 'study' },
   { route: 'calendar', href: '/calendar', label: 'Calendar', icon: CalendarDays, group: 'study' },
   { route: 'focus', href: '/focus', label: 'Focus', icon: Timer, group: 'study' },
+  { route: 'lab', href: '/lab', label: 'Lab', icon: FlaskConical, group: 'explore' },
   { route: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn, group: 'insight' },
   { route: 'settings', href: '/settings', label: 'Settings', icon: Settings, group: 'system' },
 ];

@@ -3,6 +3,7 @@ import { migration001 } from './001_initial';
 import { migration002 } from './002_ink_annotations';
 import { migration003 } from './003_study_ai';
 import { migration004 } from './004_calendar';
+import { migration007 } from './007_lab';
 
 export type Migration = {
   version: number;
@@ -20,6 +21,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: 'ink annotations and document text', sql: migration002 },
   { version: 3, name: 'AI tutor, flashcards and practice exams', sql: migration003 },
   { version: 4, name: 'calendar events, reminders and study plans', sql: migration004 },
+  // Versions 5 and 6 are reserved for migrations landing from other branches;
+  // `migrate` only needs versions to increase, not to be contiguous.
+  { version: 7, name: 'lab experiments and predictions', sql: migration007 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
