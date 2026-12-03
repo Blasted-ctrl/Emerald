@@ -7,7 +7,7 @@ import { CITATION_RULES } from '@/services/ai/material';
  * answers: major for a new teaching approach, minor for a new mode or rule,
  * patch for wording fixes.
  */
-export const TUTOR_PROMPT_VERSION = '2.0.0';
+export const TUTOR_PROMPT_VERSION = '2.1.0';
 
 /** Who the tutor is and how it teaches (the directive text, kept close to verbatim). */
 export const TUTOR_CORE_PROMPT = [
@@ -122,7 +122,8 @@ export const MODE_RULES: Record<TutorMode, string> = {
     'Applied scenario. Pose one realistic scenario that needs the topic (engineering, science, programming or everyday life). Ask the learner to work through it in stages and score each stage separately, out of the points shown: identifying variables and assumptions (2), building or explaining the model (3), choosing a strategy (2), solving (3), interpreting the result in context (2). Then offer a parameter-change bonus (2): change one parameter and ask how the answer changes and why. Give partial credit with a short reason for each stage, show the total out of 12 plus any bonus, and do not solve a stage for them before they have attempted it.',
 };
 
-export function tutorInstructions(opts: { mode: TutorMode; courseName?: string | null; hasMaterial: boolean; today: string }): string {
+/** `personal` is the learner's own preferences and shared observations (see features/personal), placed after the mode rules. */
+export function tutorInstructions(opts: { mode: TutorMode; courseName?: string | null; hasMaterial: boolean; today: string; personal?: string | null }): string {
   return [
     TUTOR_CORE_PROMPT,
     `Today is ${opts.today}.${opts.courseName ? ` The conversation is about their course "${opts.courseName}".` : ''}`,
@@ -133,5 +134,6 @@ export function tutorInstructions(opts: { mode: TutorMode; courseName?: string |
       : 'No study material is attached to this conversation. Do not cite pages or documents; if the learner refers to their notes, ask them to attach the pages.',
     UNTRUSTED_MATERIAL_RULE,
     'Be accurate. If you are not sure, say so rather than guessing. Keep answers as short as the question allows.',
+    ...(opts.personal ? [opts.personal] : []),
   ].join('\n\n');
 }

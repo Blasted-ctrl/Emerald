@@ -8,6 +8,8 @@ import { buildMaterial, summarize, type MaterialItem } from '@/services/ai/mater
 import { mutate } from '@/stores/dataStore';
 import { readableError } from '@/stores/overlayStore';
 
+import { loadPersonalisation } from '@/features/personal/context';
+
 import { needsReasoning, tutorInstructions } from './prompts';
 
 /** How many earlier messages are sent back as context. */
@@ -84,7 +86,13 @@ export function useTutorChat(conversation: Conversation | null, messages: TutorM
         if (abort.signal.aborted) throw new AiError('aborted', 'Stopped');
         setLive({ messageId: assistantId, text: '', phase: 'streaming', progress: null });
         const result = await streamChat({
-          instructions: tutorInstructions({ mode: conv.mode, courseName: conv.courseName, hasMaterial: !!material?.parts.length, today: today() }),
+          instructions: tutorInstructions({
+            mode: conv.mode,
+            courseName: conv.courseName,
+            hasMaterial: !!material?.parts.length,
+            today: today(),
+            personal: await loadPersonalisation(db(), conv.courseId),
+          }),
           messages: request,
           reasoning: needsReasoning(conv.mode) ? 'medium' : undefined,
           task: 'tutor',

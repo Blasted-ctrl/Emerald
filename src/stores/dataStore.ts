@@ -27,6 +27,7 @@ export type Table =
   | 'portfolio'
   | 'challenges'
   | 'workspaces'
+  | 'observations'
   | 'sources'
   | 'jobs'
   | 'suggestions'
@@ -61,6 +62,7 @@ const zero = (): Record<Table, number> => ({
   portfolio: 0,
   challenges: 0,
   workspaces: 0,
+  observations: 0,
   sources: 0,
   jobs: 0,
   suggestions: 0,

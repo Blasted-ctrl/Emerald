@@ -11,6 +11,7 @@ import {
   Dumbbell,
   Puzzle,
   Columns2,
+  UserCog,
   LayoutList,
   ListPlus,
   MoonStar,
@@ -49,6 +50,7 @@ const ACTIONS: Command[] = [
   { id: 'import-syllabus', label: 'Import a syllabus', keywords: 'course outline schedule exams deadlines topics', icon: ClipboardList, href: '/syllabus-import' },
   { id: 'challenges', label: 'Daily challenge and exam campaigns', keywords: 'today puzzle problem set easy medium hard campaign exam plan stages', icon: Puzzle, href: '/challenges' },
   { id: 'workspaces', label: 'Open a saved workspace', keywords: 'split layout lecture homework exam research programming maths template panes side by side', icon: Columns2, href: '/workspaces' },
+  { id: 'personalisation', label: 'Tutor preferences and personalisation', keywords: 'depth rigour rigor guided direct examples hints difficulty observations profile what the tutor knows export delete', icon: UserCog, href: '/personalisation' },
   { id: 'drills', label: 'Practise with drills', keywords: 'strategy method notation units graphs estimation literacy', icon: Dumbbell, href: '/drills' },
   { id: 'blueprints', label: 'Exam blueprints', keywords: 'assessment types explain derive spot error predict template', icon: LayoutList, href: '/blueprints' },
   {

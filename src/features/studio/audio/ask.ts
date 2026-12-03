@@ -1,6 +1,7 @@
 import { db } from '@/database/client';
 import { aiUsageRepo } from '@/database/repositories/aiUsage';
 import { studioRepo } from '@/database/repositories/studio';
+import { loadPersonalisation } from '@/features/personal/context';
 import { tutorInstructions } from '@/features/tutor/prompts';
 import { isAbort, streamChat, type ContentPart } from '@/services/ai/client';
 import { buildMaterial } from '@/services/ai/material';
@@ -45,6 +46,7 @@ export async function askAboutSegment(opts: {
       instructions: `${tutorInstructions({
         mode: 'explain',
         courseName: opts.courseName,
+        personal: await loadPersonalisation(db(), null),
         hasMaterial: parts.length > 0,
         today: new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
       })}\n\n${AUDIO_QUESTION_RULE}`,

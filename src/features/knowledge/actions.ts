@@ -1,8 +1,6 @@
-import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { Platform } from 'react-native';
 
 import { db } from '@/database/client';
+import { fileDate, saveJsonFile } from '@/features/export/jsonFile';
 import { knowledgeRepo, type ConceptEdge, type Mistake } from '@/database/repositories/knowledge';
 import { mutate } from '@/stores/dataStore';
 import { confirm, showError, showToast } from '@/stores/overlayStore';
@@ -37,36 +35,13 @@ export async function backfillEvidence(): Promise<void> {
   }
 }
 
-function fileDate(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 /** Exports concepts, connections, evidence, the journal and current estimates as one JSON file. */
 export async function exportLearningData(): Promise<void> {
   try {
     const now = Date.now();
     const [records, data] = await Promise.all([knowledgeRepo.exportRecords(db()), loadKnowledge(db(), now)]);
     const text = JSON.stringify(buildLearningExport(records, data.concepts, now), null, 2);
-    const name = `emerald-learning-data-${fileDate(now)}.json`;
-    if (Platform.OS === 'web') {
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      return;
-    }
-    const dir = new Directory(Paths.cache, 'exports');
-    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-    const file = new File(dir, name);
-    if (file.exists) file.delete();
-    file.create();
-    await file.write(text);
-    if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device');
-    await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Export learning data', UTI: 'public.json' });
+    await saveJsonFile(`emerald-learning-data-${fileDate(now)}.json`, text, 'Export learning data');
   } catch (e) {
     showError(e, 'The export could not be created');
   }

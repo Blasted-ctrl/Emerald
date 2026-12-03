@@ -23,7 +23,7 @@ const build = (mode: (typeof TUTOR_MODES)[number], hasMaterial = true) =>
 
 describe('tutor prompt', () => {
   it('is versioned', () => {
-    expect(TUTOR_PROMPT_VERSION).toBe('2.0.0');
+    expect(TUTOR_PROMPT_VERSION).toBe('2.1.0');
     expect(TUTOR_PROMPT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 

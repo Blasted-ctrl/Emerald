@@ -155,6 +155,7 @@ function AppStack() {
         <Stack.Screen name="verify" options={modal} />
         <Stack.Screen name="portfolio-form" options={modal} />
         <Stack.Screen name="workspace-form" options={modal} />
+        <Stack.Screen name="observation-form" options={modal} />
         <Stack.Screen name="concept-edge-form" options={modal} />
         <Stack.Screen name="evidence-form" options={modal} />
         <Stack.Screen name="mistake-form" options={modal} />

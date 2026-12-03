@@ -16,6 +16,7 @@ import { migration015 } from './015_formulas';
 import { migration016 } from './016_portfolio';
 import { migration020 } from './020_challenges';
 import { migration021 } from './021_workspaces';
+import { migration022 } from './022_observations';
 
 export type Migration = {
   version: number;
@@ -46,6 +47,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 16, name: 'portfolio', sql: migration016 },
   { version: 20, name: 'daily challenges', sql: migration020 },
   { version: 21, name: 'saved workspaces', sql: migration021 },
+  { version: 22, name: 'learner observations', sql: migration022 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
