@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Check, Dna, Hammer, Languages, Lightbulb, Link2, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, Dna, Hammer, Languages, Lightbulb, Link2, Network, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -92,6 +92,7 @@ export function ConceptDetail({
             {meta}
           </Text>
         </View>
+        <IconButton icon={Network} label={`Where ${concept.name} appears in your work`} onPress={() => router.push({ pathname: '/connections', params: { from: `concept:${concept.id}` } })} />
         <IconButton icon={Pencil} label={`Edit ${concept.name}`} onPress={() => router.push({ pathname: '/concept-form', params: { id: concept.id } })} />
         {onClose ? <IconButton icon={X} label="Close details" onPress={onClose} /> : null}
       </View>

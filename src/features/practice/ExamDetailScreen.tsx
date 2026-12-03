@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, History, ListPlus, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, History, ListPlus, Network, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { RichText } from '@/components/rich';
@@ -73,6 +73,7 @@ export function ExamDetailScreen() {
       leading={exam.courseColor ? <CourseTab color={exam.courseColor} height={44} /> : undefined}
       actions={
         <>
+          <Button label="Connections" icon={Network} variant="ghost" onPress={() => router.push({ pathname: '/connections', params: { from: `practice:${exam.id}` } })} />
           <Button label="Edit" icon={Pencil} onPress={() => router.push({ pathname: '/exams/edit', params: { id: exam.id } })} />
           {open ? (
             <Button label="Resume" icon={Play} variant="primary" onPress={() => router.push(`/exams/attempt/${open.id}`)} />

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bookmark, BookmarkCheck, Columns2, FileDown, Link2, PanelRight, PenLine, Search, Settings2 } from 'lucide-react-native';
+import { Bookmark, BookmarkCheck, Columns2, FileDown, Link2, Network, PanelRight, PenLine, Search, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, StyleSheet, TextInput, View } from 'react-native';
 
@@ -122,6 +122,7 @@ export function DocumentViewer({
             />
             <IconButton icon={Search} label="Search in document" selected={panel === 'search'} onPress={() => setPanel((p) => (p === 'search' ? null : 'search'))} />
             <IconButton icon={FileDown} label="Export annotated PDF" disabled={exporting} onPress={doExport} />
+            <IconButton icon={Network} label="Connections in this document" onPress={() => router.push({ pathname: '/connections', params: { from: `document:${documentId}` } })} />
             {!embedded && isTablet ? (
               <IconButton icon={Columns2} label="Open beside a notebook" onPress={() => router.push({ pathname: '/split', params: { left: `document:${documentId}` } })} />
             ) : null}

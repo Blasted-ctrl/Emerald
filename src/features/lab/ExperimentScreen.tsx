@@ -1,4 +1,5 @@
-import { FlaskConical, RotateCcw, Save } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { FlaskConical, Network, RotateCcw, Save } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -55,6 +56,7 @@ export function ExperimentScreen({ entryId, savedId }: { entryId: string; savedI
 }
 
 function ExperimentWorkspace({ initial, savedId: initialSavedId, savedTitle }: { initial: Visualization; savedId?: string; savedTitle?: string }) {
+  const router = useRouter();
   const { wide } = useLabLayout();
   const entry = entryForVisualization(initial);
   const [viz, setViz] = useState(initial);
@@ -106,7 +108,14 @@ function ExperimentWorkspace({ initial, savedId: initialSavedId, savedTitle }: {
       subtitle={wide ? entry?.summary : undefined}
       back
       scroll={!wide}
-      actions={<Button label="Reset" icon={RotateCcw} size="sm" variant="ghost" onPress={reset} accessibilityHint="Restores the starting settings" />}
+      actions={
+        <>
+          {entry ? (
+            <Button label="Connections" icon={Network} size="sm" variant="ghost" onPress={() => router.push({ pathname: '/connections', params: { from: `lab:${entry.id}` } })} />
+          ) : null}
+          <Button label="Reset" icon={RotateCcw} size="sm" variant="ghost" onPress={reset} accessibilityHint="Restores the starting settings" />
+        </>
+      }
     >
       {stage === 'predicting' ? (
         <Card style={{ padding: space[3], marginBottom: space[4] }}>

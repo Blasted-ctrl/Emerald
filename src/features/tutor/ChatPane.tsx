@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { ArrowUp, Camera, ImageIcon, PlugZap, Square, Trash, X } from 'lucide-react-native';
+import { ArrowUp, Camera, ImageIcon, Network, PlugZap, Square, Trash, X } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
@@ -27,9 +27,12 @@ export function ChatPane({
   conversation,
   onDeleted,
   accessory,
+  initialDraft,
 }: {
   conversation: Conversation;
   onDeleted: () => void;
+  /** Text placed in the message box, not sent (e.g. a question from Connections). */
+  initialDraft?: string;
   /** Extra control at the end of the title row (e.g. a split-view close button). */
   accessory?: ReactNode;
 }) {
@@ -115,6 +118,7 @@ export function ChatPane({
               {conversation.courseName ?? 'No course'} · {info.hint}
             </Text>
           </View>
+          <IconButton icon={Network} label="Connections in this conversation" onPress={() => router.push({ pathname: '/connections', params: { from: `tutor:${conversation.id}` } })} />
           <IconButton icon={Trash} label="Delete conversation" onPress={remove} />
           {accessory}
         </View>
@@ -163,6 +167,7 @@ export function ChatPane({
 
       <Composer
         conversation={conversation}
+        initialDraft={initialDraft}
         disabled={!configured}
         busy={chat.busy}
         placeholder={info.placeholder}
@@ -198,8 +203,10 @@ function Composer({
   placeholder,
   onSend,
   onStop,
+  initialDraft,
 }: {
   conversation: Conversation;
+  initialDraft?: string;
   disabled: boolean;
   busy: boolean;
   placeholder: string;
@@ -208,7 +215,7 @@ function Composer({
 }) {
   const { colors } = useTheme();
   const { gutter } = useLayout();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialDraft ?? '');
   const [photos, setPhotos] = useState<MaterialItem[]>([]);
   const [adding, setAdding] = useState(false);
   const canSend = !disabled && !busy && (text.trim().length > 0 || photos.length > 0 || conversation.context.length > 0);

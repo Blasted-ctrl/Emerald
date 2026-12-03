@@ -30,7 +30,7 @@ export function TutorScreen() {
   const isTablet = useLayout().contentWidth >= 720;
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ c?: string }>();
+  const params = useLocalSearchParams<{ c?: string; draft?: string }>();
   const selectedId = typeof params.c === 'string' ? params.c : null;
   const { data: conversation, loading } = useQuery(
     () => (selectedId ? tutorRepo.get(db(), selectedId) : Promise.resolve(null)),
@@ -65,7 +65,7 @@ export function TutorScreen() {
             </View>
           ) : null}
           {conversation ? (
-            <ChatPane key={conversation.id} conversation={conversation} onDeleted={() => select(null)} />
+            <ChatPane key={conversation.id} conversation={conversation} initialDraft={typeof params.draft === 'string' ? params.draft : undefined} onDeleted={() => select(null)} />
           ) : !loading || !selectedId ? (
             <View style={styles.center}>
               <EmptyState

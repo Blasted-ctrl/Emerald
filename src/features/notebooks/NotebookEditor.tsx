@@ -6,6 +6,7 @@ import {
   Bookmark,
   Camera,
   Columns2,
+  Network,
   Copy,
   EyeOff,
   FileDown,
@@ -573,6 +574,11 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
               label="Export as PDF"
               onPress={doExport}
               disabled={exporting}
+            />
+            <IconButton
+              icon={Network}
+              label="Connections in this note"
+              onPress={() => router.push({ pathname: '/connections', params: { from: `notebook:${notebookId}` } })}
             />
             {!embedded && isTablet ? (
               <IconButton
