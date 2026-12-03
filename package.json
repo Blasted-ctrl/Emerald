@@ -1,7 +1,7 @@
 {
   "name": "emerald",
   "version": "0.3.0",
-  "main": "expo-router/entry",
+  "main": "index",
   "private": true,
   "scripts": {
     "start": "expo start --dev-client",

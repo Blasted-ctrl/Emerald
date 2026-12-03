@@ -11,6 +11,7 @@ import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
 import { space } from '@/theme/tokens';
 
+import { RecallDueCard } from '../recall/RecallDueCard';
 import { DeckTile } from './DeckTile';
 import { FilterChips, type ChipOption } from './FilterChips';
 import { plural } from './format';
@@ -73,6 +74,7 @@ export function DecksScreen() {
         ) : undefined
       }
     >
+      <RecallDueCard minute={minute} />
       {error ? (
         <Card>
           <EmptyState icon={Layers} title="Decks could not be loaded" body={error.message} action={<Button label="Retry" onPress={reload} />} />

@@ -152,7 +152,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.10 | Prediction Lab: predict, simulate, compare, explain | ⬜ | Uses Lab engines |
 | 3.11 | Mistake Journal: verified versus suspected, reassessment | ⬜ | |
 | 3.12 | Why Am I Stuck: one diagnostic question at a time | ⬜ | |
-| 3.13 | Recall Overlay on notes | ⬜ | |
+| 3.13 | Recall Overlay on notes | ✅ | Lasso ink → Cover; practice mode hides covers, tap to reveal, rate Again–Easy (FSRS schedule per cover); due covers listed on Flashcards and open the notebook in practice at that page. Checked in the browser preview: create, cover, practise, reveal, rate, reload |
 | 3.14 | Infinite canvas | ⬜ | |
 | 3.15 | Bidirectional links and backlinks | ⬜ | |
 | 3.16 | Lab expansion: Fourier, Taylor, convolution, op amps, filters, CPU and cache, memory | ⬜ | |

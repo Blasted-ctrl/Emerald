@@ -51,6 +51,7 @@ import { smoothPoint } from '../outline';
 import { inkPath, paperPicture, polylinePath } from '../skia';
 import { DEFAULT_PRESSURE, TOOL_DEFAULTS, type PaperTemplate, type TextElement } from '../types';
 import { InkController, type SurfacePage } from './controller';
+import { OverlayLayer } from './OverlayLayer';
 import { TextLayer } from './TextLayer';
 import {
   clampTranslation,
@@ -78,6 +79,8 @@ export type InkSurfaceHandle = {
   deleteSelection: () => void;
   recolorSelection: (color: string) => void;
   clearSelection: () => void;
+  /** The lasso selection's page and bounds in page coordinates, if any. */
+  selectionBounds: () => { pageIndex: number; pageKey: string; bbox: { minX: number; minY: number; maxX: number; maxY: number } } | null;
   controller: InkController;
 };
 
@@ -99,6 +102,8 @@ type Props = {
   onStateChange?: (state: InkSurfaceState) => void;
   /** Rendered above the canvas, below text editing (e.g. search highlights). */
   overlay?: (pageIndex: number) => ReactNode;
+  /** Taps on a page while read-only, in page coordinates (e.g. revealing recall covers). */
+  onPageTap?: (pageIndex: number, x: number, y: number) => void;
 };
 
 // Gesture modes (numbers so worklets can compare cheaply).
@@ -120,7 +125,7 @@ const RESOLUTION_BUCKETS = [900, 1400, 2000, 2800];
  * instead when finger drawing is enabled, and two fingers scroll).
  */
 export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurface(
-  { pages, loadBackground, initialPage = 0, readOnly = false, onStateChange },
+  { pages, loadBackground, initialPage = 0, readOnly = false, onStateChange, overlay, onPageTap },
   ref,
 ) {
   const { colors } = useTheme();
@@ -405,6 +410,11 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
     [controller],
   );
   const clearSel = useCallback(() => controller.clearSelection(), [controller]);
+  const pageTapRef = useRef(onPageTap);
+  useEffect(() => {
+    pageTapRef.current = onPageTap;
+  }, [onPageTap]);
+  const pageTap = useCallback((index: number, x: number, y: number) => pageTapRef.current?.(index, x, y), []);
   const textTap = useCallback(
     (index: number, x: number, y: number) => {
       // Tapping elsewhere finishes the current text box first.
@@ -663,11 +673,15 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
   const tap = useTapGesture({
     onActivate: (e) => {
       'worklet';
-      if (readOnlySV.value || toolSV.value !== 'text') return;
       const s = scale.value;
       const docY = (e.y - ty.value) / s;
       const i = pageAtY(offsets.value, heights.value, docY);
       if (i < 0) return;
+      if (readOnlySV.value) {
+        scheduleOnRN(pageTap, i, (e.x - tx.value) / s, docY - offsets.value[i]!);
+        return;
+      }
+      if (toolSV.value !== 'text') return;
       scheduleOnRN(textTap, i, (e.x - tx.value) / s, docY - offsets.value[i]!);
     },
   });
@@ -725,6 +739,10 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
       deleteSelection: () => controller.deleteSelection(),
       recolorSelection: (color: string) => controller.recolorSelection(color),
       clearSelection: () => controller.clearSelection(),
+      selectionBounds: () => {
+        const sel = controller.selection;
+        return sel ? { pageIndex: sel.pageIndex, pageKey: sel.pageKey, bbox: { ...sel.bbox } } : null;
+      },
       controller,
     }),
     [controller, layout, scale, ty, applyFit, current],
@@ -819,6 +837,9 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
                 </Group>
               </Group>
             </Canvas>
+          ) : null}
+          {overlay ? (
+            <OverlayLayer pages={pages} offsets={layout.offsets} visible={visible} tx={tx} ty={ty} scale={scale} render={overlay} />
           ) : null}
           <TextLayer
             pages={pages}
