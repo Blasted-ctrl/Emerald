@@ -37,6 +37,10 @@ class ExpoSqlDatabase implements SqlDatabase {
   transaction(task: () => Promise<void>): Promise<void> {
     return this.txLock.run(() => this.raw.withTransactionAsync(task));
   }
+  /** Runs `task` once no transaction is in progress, and holds others back until it finishes. */
+  runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    return this.txLock.run(task);
+  }
 }
 
 let instance: ExpoSqlDatabase | null = null;
@@ -55,7 +59,13 @@ export function openDatabase(): Promise<SqlDatabase> {
       await raw.execAsync('PRAGMA foreign_keys = ON;');
       await raw.execAsync('PRAGMA journal_mode = WAL;').catch(() => undefined);
       const db = new ExpoSqlDatabase(raw);
-      await migrate(db);
+      try {
+        await migrate(db);
+      } catch (e) {
+        // Release the file so a retry (or a restore rolling back) starts clean.
+        await raw.closeAsync().catch(() => undefined);
+        throw e;
+      }
       instance = db;
       return db;
     })();
@@ -74,8 +84,24 @@ export function db(): SqlDatabase {
 
 /** Closes the connection (used by restore, which replaces the file). */
 export async function closeDatabase(): Promise<void> {
-  if (!instance) return;
-  await instance.raw.closeAsync();
+  const current = instance;
+  if (!current) return;
+  // New callers fail fast instead of using a connection that is closing.
   instance = null;
   opening = null;
+  await current.runExclusive(async () => {
+    // Fold the WAL into the main file so the database is one self-contained file.
+    await current.raw.execAsync('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+    await current.raw.closeAsync();
+  });
+}
+
+/**
+ * The underlying expo-sqlite connection, for backup (SQLite's online backup
+ * API needs it). Waits for any running transaction, so a snapshot never
+ * starts halfway through one.
+ */
+export async function withRawConnection<T>(task: (raw: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
+  const current = instance ?? ((await openDatabase()) as ExpoSqlDatabase);
+  return current.runExclusive(() => task(current.raw));
 }
