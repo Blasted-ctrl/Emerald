@@ -19,7 +19,7 @@ export const LEVEL_OPACITY: Record<Level, number> = {
 export type NodeFill = { color: string; opacity: number; stroke: string };
 
 export function levelFill(level: Level, colors: Palette): NodeFill {
-  if (level === 'unexplored') return { color: colors.raised, opacity: 1, stroke: colors.hairlineStrong };
+  if (level === 'unexplored') return { color: colors.raised, opacity: 1, stroke: colors.textMuted };
   return { color: colors.accent, opacity: LEVEL_OPACITY[level], stroke: colors.accent };
 }
 

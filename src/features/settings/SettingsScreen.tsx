@@ -256,13 +256,22 @@ function InkSection() {
         </View>
       </View>
       <Divider />
-      <Row label="Paper colour" detail="All notebook pages, separate from the app theme">
-        <SegmentedControl<PaperTone>
-          accessibilityLabel="Paper colour"
-          value={paperTone}
-          onChange={(v) => updateSetting('paperTone', v).catch(showError)}
-          options={(Object.keys(PAPER_TONES) as PaperTone[]).map((t) => ({ value: t, label: PAPER_TONES[t].label }))}
-        />
+      <Row label="Paper colour" detail={`${PAPER_TONES[paperTone].label}. All notebook pages, separate from the app theme`}>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Paper colour">
+          {(Object.keys(PAPER_TONES) as PaperTone[]).map((t) => (
+            <PressableScale
+              key={t}
+              accessibilityRole="radio"
+              accessibilityLabel={`${PAPER_TONES[t].label} paper`}
+              accessibilityState={{ selected: paperTone === t }}
+              onPress={() => updateSetting('paperTone', t).catch(showError)}
+              hitSlop={4}
+              style={[styles.swatchRing, { borderColor: paperTone === t ? colors.text : 'transparent' }]}
+            >
+              <View style={[styles.swatch, { backgroundColor: PAPER_TONES[t].paper, borderWidth: StyleSheet.hairlineWidth, borderColor: PAPER_TONES[t].major }]} />
+            </PressableScale>
+          ))}
+        </View>
       </Row>
       <Divider />
       <Row label="Pen colour">

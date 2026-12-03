@@ -1,6 +1,6 @@
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { useSetting } from '@/stores/settingsStore';
 
@@ -29,6 +29,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // Root view colour shows during transitions and behind the keyboard.
     SystemUI.setBackgroundColorAsync(value.colors.background).catch(() => undefined);
   }, [value.colors.background]);
+
+  useEffect(() => {
+    // In the browser preview, native scrollbars and form controls follow this.
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.style.colorScheme = scheme;
+  }, [scheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

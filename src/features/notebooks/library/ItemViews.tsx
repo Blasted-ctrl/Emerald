@@ -1,5 +1,5 @@
 import { Check, Ellipsis, FileText, Folder as FolderIcon, NotebookPen, Star } from 'lucide-react-native';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Platform, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { CourseTab, PressableScale, Text } from '@/components/ui';
 import type { Folder, TrashedFolder } from '@/database/repositories/folders';
@@ -53,6 +53,13 @@ function SelectMark({ selected }: { selected: boolean }) {
 const label = (item: LibraryItem) =>
   `${item.title}, ${item.kind === 'notebook' ? 'notebook' : 'PDF'}, ${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'}${item.isFavorite ? ', favourite' : ''}`;
 
+/**
+ * Tiles contain their own menu button. React Native Web renders the button
+ * role as a <button>, and a button inside a button is invalid HTML, so on the
+ * web the tile is a focusable element without that role.
+ */
+const TILE_ROLE = Platform.OS === 'web' ? undefined : ('button' as const);
+
 export const GRID_THUMB_HEIGHT: Record<LibraryDensity, number> = { comfortable: 176, compact: 120 };
 
 export function ItemCard({ item, density, selecting, selected, inTrash, showFolder, onPress, onLongPress, menu, width }: ItemViewProps & { width: number }) {
@@ -62,7 +69,7 @@ export function ItemCard({ item, density, selecting, selected, inTrash, showFold
   return (
     <PressableScale
       static
-      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityRole={selecting ? 'checkbox' : TILE_ROLE}
       accessibilityLabel={label(item)}
       accessibilityState={selecting ? { checked: selected } : undefined}
       accessibilityHint={selecting ? undefined : 'Long press to select'}
@@ -115,7 +122,7 @@ export function ItemRow({ item, density, selecting, selected, inTrash, showFolde
   return (
     <PressableScale
       static
-      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityRole={selecting ? 'checkbox' : TILE_ROLE}
       accessibilityLabel={label(item)}
       accessibilityState={selecting ? { checked: selected } : undefined}
       accessibilityHint={selecting ? undefined : 'Long press to select'}
@@ -173,7 +180,7 @@ export function FolderTile({
   return (
     <PressableScale
       static
-      accessibilityRole="button"
+      accessibilityRole={TILE_ROLE}
       accessibilityLabel={`Folder ${folder.name}, ${folder.totalCount} items`}
       onPress={onPress}
       style={({ pressed }) => [styles.folderTile, { backgroundColor: pressed ? colors.raised : colors.surface, borderColor: colors.hairline }]}

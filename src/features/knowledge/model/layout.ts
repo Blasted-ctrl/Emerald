@@ -35,7 +35,7 @@ export function hashString(s: string): number {
 }
 
 export const NODE_SPACING = 120;
-export const LAYOUT_PADDING = 60;
+export const LAYOUT_PADDING = 100;
 
 export function layoutGraph(nodes: readonly LayoutNode[], edges: readonly LayoutEdge[], opts: { seed?: number; iterations?: number } = {}): GraphLayout {
   const sorted = [...nodes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -114,6 +114,32 @@ export function layoutGraph(nodes: readonly LayoutNode[], edges: readonly Layout
       ys[i] = ys[i]! + (dy[i]! / len) * step;
     }
     temperature = Math.max(1, temperature - cool);
+  }
+
+  // Repulsion between unconnected nodes outweighs the pull to their course
+  // anchor, so sparse graphs settle far apart and would be drawn tiny. Scale
+  // the result so the typical gap to the nearest neighbour is NODE_SPACING.
+  if (n > 1) {
+    let sum = 0;
+    let closest = Infinity;
+    for (let i = 0; i < n; i++) {
+      let best = Infinity;
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        best = Math.min(best, Math.hypot(xs[i]! - xs[j]!, ys[i]! - ys[j]!));
+      }
+      sum += best;
+      closest = Math.min(closest, best);
+    }
+    const mean = sum / n;
+    if (mean > 0.01) {
+      // Never let the closest pair end up nearer than 60% of the spacing.
+      const f = Math.max(NODE_SPACING / mean, (NODE_SPACING * 0.6) / Math.max(closest, 0.01));
+      for (let i = 0; i < n; i++) {
+        xs[i] = xs[i]! * f;
+        ys[i] = ys[i]! * f;
+      }
+    }
   }
 
   let minX = Infinity;
