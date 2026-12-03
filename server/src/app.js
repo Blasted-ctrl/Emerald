@@ -2,28 +2,36 @@
 // plain `(req, res)` handler so tests can mount it on their own server.
 
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { createBudget } from './budget.js';
+import { DEFAULT_MODELS as OPENAI_DEFAULT_MODELS } from './providers/openai.js';
+import { PROVIDER_IDS, createProviders, parseOrder, readProviderSettings } from './providers/index.js';
+import { ProviderError } from './providers/shared.js';
+import { TASK_KINDS, estimateTokens, orderFor, route } from './routing.js';
 import { ValidationError, validateChatRequest, validateJsonRequest } from './validate.js';
-import {
-  buildResponsesBody,
-  extractOutputText,
-  normalizeUsage,
-  parseResponsesStream,
-  postResponses,
-  readUpstreamError,
-} from './openai.js';
 
 /**
  * @typedef {import('node:http').IncomingMessage} IncomingMessage
  * @typedef {import('node:http').ServerResponse} ServerResponse
- * @typedef {import('./openai.js').Usage} Usage
+ * @typedef {import('./providers/shared.js').Usage} Usage
+ * @typedef {import('./providers/shared.js').Provider} Provider
+ * @typedef {import('./providers/shared.js').ProviderRequest} ProviderRequest
  * @typedef {import('./validate.js').ModelKey} ModelKey
+ * @typedef {import('./routing.js').TaskKind} TaskKind
  *
  * @typedef {{
  *   openaiApiKey: string,
  *   accessToken: string,
  *   models: Record<ModelKey, string>,
  *   openaiBaseUrl: string,
+ *   providers?: import('./providers/index.js').ProviderSettings,
+ *   providerOrder?: readonly string[],
+ *   routeOrders?: Partial<Record<TaskKind, readonly string[]>>,
+ *   dailyTokenBudget?: number,
+ *   budgetFile?: string | null,
+ *   retryDelayMs?: number,
+ *   now?: () => number,
  *   port?: number,
  *   host?: string,
  *   maxBodyBytes?: number,
@@ -33,13 +41,18 @@ import {
  *   log?: (line: string) => void,
  *   fetch?: typeof fetch,
  * }} AppConfig
+ *
+ * @typedef {{
+ *   modelKey: string | null,
+ *   provider: string | null,
+ *   usage: Usage | null,
+ *   closed: boolean,
+ * }} RequestContext
  */
 
-export const DEFAULT_MODELS = Object.freeze({
-  standard: 'gpt-6.2-sol',
-  fast: 'gpt-6-luna',
-  best: 'gpt-6.2-astra',
-});
+export const DEFAULT_MODELS = OPENAI_DEFAULT_MODELS;
+export const DEFAULT_BUDGET_FILE = fileURLToPath(new URL('../usage-budget.json', import.meta.url));
+export const RETRY_DELAY_MS = 400;
 export const DEFAULT_PORT = 8787;
 export const DEFAULT_HOST = '0.0.0.0';
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
@@ -70,6 +83,20 @@ export function loadConfig(env = process.env) {
     throw new Error('OPENAI_BASE_URL must be an absolute URL, e.g. https://api.openai.com/v1');
   }
 
+  const budgetText = read('EMERALD_DAILY_TOKEN_BUDGET');
+  const dailyTokenBudget = budgetText === '' ? 0 : Number(budgetText);
+  if (!Number.isInteger(dailyTokenBudget) || dailyTokenBudget < 0) {
+    throw new Error(`EMERALD_DAILY_TOKEN_BUDGET must be a whole number of tokens, or empty for no budget (got "${budgetText}")`);
+  }
+
+  /** @type {Partial<Record<TaskKind, readonly string[]>>} */
+  const routeOrders = {};
+  for (const kind of TASK_KINDS) {
+    const name = `EMERALD_ROUTE_${kind.toUpperCase()}`;
+    const order = parseOrder(read(name), name);
+    if (order) routeOrders[kind] = order;
+  }
+
   return {
     openaiApiKey: read('OPENAI_API_KEY'),
     accessToken: read('EMERALD_ACCESS_TOKEN'),
@@ -79,6 +106,11 @@ export function loadConfig(env = process.env) {
       best: read('OPENAI_MODEL_BEST') || DEFAULT_MODELS.best,
     },
     openaiBaseUrl: baseUrl,
+    providers: readProviderSettings(env),
+    providerOrder: parseOrder(read('EMERALD_PROVIDER_ORDER'), 'EMERALD_PROVIDER_ORDER') ?? [...PROVIDER_IDS],
+    routeOrders,
+    dailyTokenBudget,
+    budgetFile: read('EMERALD_BUDGET_FILE') || DEFAULT_BUDGET_FILE,
     port,
     host: read('HOST') || DEFAULT_HOST,
   };
@@ -88,13 +120,15 @@ class HttpError extends Error {
   /**
    * @param {number} status
    * @param {string} message
-   * @param {{ headers?: Record<string, string>, extra?: Record<string, unknown> }} [options]
+   * @param {{ headers?: Record<string, string>, extra?: Record<string, unknown>, transient?: boolean }} [options]
    */
   constructor(status, message, options = {}) {
     super(message);
     this.status = status;
     this.headers = options.headers ?? {};
     this.extra = options.extra ?? {};
+    /** Worth one retry: an upstream 5xx, a timeout or an unreachable upstream. */
+    this.transient = options.transient ?? false;
   }
 }
 
@@ -313,6 +347,24 @@ function createUpstreamGuard(res, timeoutMs) {
   };
 }
 
+/** @param {number} ms */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** HTTP status for each routing failure. */
+const ROUTE_ERROR_STATUS = /** @type {const} */ ({
+  not_configured: 503,
+  local_only_unavailable: 503,
+  no_capable_provider: 422,
+});
+
+/**
+ * Public description of a provider for /health (never includes keys or URLs).
+ * @param {Provider} p
+ */
+function describeProvider(p) {
+  return { id: p.id, label: p.label, tiers: { ...p.tiers }, models: [...p.models], capabilities: { ...p.capabilities } };
+}
+
 /**
  * Builds the request handler.
  * @param {AppConfig} config
@@ -325,11 +377,31 @@ export function createApp(config) {
   const maxBodyBytes = config.maxBodyBytes ?? MAX_BODY_BYTES;
   const upstreamTimeoutMs = config.upstreamTimeoutMs ?? UPSTREAM_TIMEOUT_MS;
   const pingIntervalMs = config.pingIntervalMs ?? PING_INTERVAL_MS;
+  const retryDelayMs = config.retryDelayMs ?? RETRY_DELAY_MS;
   const log = config.log ?? ((line) => console.log(line));
   const fetchImpl = config.fetch ?? globalThis.fetch;
-  const baseUrl = config.openaiBaseUrl.replace(/\/+$/, '');
   const rateLimiter = createRateLimiter(config.rateLimit ?? RATE_LIMIT);
   const tokenDigest = createHash('sha256').update(config.accessToken).digest();
+
+  const providers = createProviders({
+    openai: { apiKey: config.openaiApiKey, baseUrl: config.openaiBaseUrl.replace(/\/+$/, ''), tiers: { ...config.models } },
+    settings: config.providers ?? {},
+    order: config.providerOrder ?? PROVIDER_IDS,
+    fetch: fetchImpl,
+  });
+  const available = providers.filter((p) => p.configured);
+  const budget = createBudget({
+    dailyTokens: config.dailyTokenBudget,
+    file: config.budgetFile ?? null,
+    now: config.now,
+    onError: (message) => {
+      try {
+        log(`${new Date().toISOString()} warning: ${message}`);
+      } catch {
+        // ignore
+      }
+    },
+  });
 
   /** @param {string | undefined} header */
   function checkToken(header) {
@@ -347,54 +419,89 @@ export function createApp(config) {
    */
   function handleHealth(req, res) {
     /** @type {Record<string, unknown>} */
-    const payload = { ok: true, configured: Boolean(config.openaiApiKey) };
+    const payload = { ok: true, configured: available.length > 0 };
     if (checkToken(req.headers.authorization) === 'ok') {
-      payload.models = { ...config.models };
+      // `models` keeps its old meaning (the OpenAI tiers) for older app versions.
+      const primary = available.find((p) => p.id === 'openai') ?? available[0];
+      payload.models = primary ? { ...primary.tiers } : { ...config.models };
+      payload.providers = available.map(describeProvider);
+      payload.budget = budget.snapshot();
     }
     sendJson(res, 200, payload);
   }
 
   /**
-   * Maps a fetch() failure to an HTTP error.
+   * Maps a failed upstream attempt to an HTTP error.
    * @param {{ clientGone: boolean, timedOut: boolean }} state
    * @param {unknown} err
+   * @param {string} label
    */
-  function upstreamFailure(state, err) {
+  function upstreamFailure(state, err, label) {
     if (state.clientGone) return new ClientGoneError('client disconnected');
+    if (err instanceof ProviderError) {
+      return new HttpError(502, err.message, {
+        extra: err.upstreamStatus !== undefined ? { upstreamStatus: err.upstreamStatus } : {},
+        transient: err.transient,
+      });
+    }
     if (state.timedOut) {
-      return new HttpError(504, `OpenAI did not respond within ${Math.round(upstreamTimeoutMs / 1000)} seconds`);
+      return new HttpError(504, `${label} did not respond within ${Math.round(upstreamTimeoutMs / 1000)} seconds`, {
+        transient: true,
+      });
     }
     const cause = /** @type {any} */ (err)?.cause;
     const detail = cause?.code ?? cause?.message ?? /** @type {any} */ (err)?.message ?? 'unknown error';
-    return new HttpError(502, `Could not reach OpenAI (${detail})`);
+    return new HttpError(502, `Could not reach ${label} (${detail})`, { transient: true });
+  }
+
+  /**
+   * Runs one upstream call with its own timeout/abort guard. A transient
+   * failure (5xx, timeout, unreachable) is retried once; this only ever runs
+   * before anything has been written to the client, so a stream that has
+   * started is never retried.
+   * @template T
+   * @param {ServerResponse} res
+   * @param {RequestContext} ctx
+   * @param {Provider} provider
+   * @param {(guard: ReturnType<typeof createUpstreamGuard>) => Promise<T>} attempt
+   * @returns {Promise<{ value: T, guard: ReturnType<typeof createUpstreamGuard> }>}
+   */
+  async function callUpstream(res, ctx, provider, attempt) {
+    for (let tries = 0; ; tries++) {
+      const guard = createUpstreamGuard(res, upstreamTimeoutMs);
+      try {
+        const value = await attempt(guard);
+        return { value, guard };
+      } catch (err) {
+        const failure = upstreamFailure(guard.state, err, provider.label);
+        guard.finish();
+        if (failure instanceof ClientGoneError) throw failure;
+        if (tries === 0 && failure.transient && !res.headersSent) {
+          await sleep(retryDelayMs);
+          if (ctx.closed) throw new ClientGoneError('client disconnected');
+          continue;
+        }
+        throw failure;
+      }
+    }
+  }
+
+  /** @param {Provider} provider @param {Usage | null} usage */
+  function recordUsage(provider, usage) {
+    if (!provider.capabilities.local) budget.record(usage);
   }
 
   /**
    * @param {ServerResponse} res
-   * @param {import('./validate.js').ChatRequest} input
-   * @param {{ modelKey: string | null, usage: Usage | null }} ctx
+   * @param {Provider} provider
+   * @param {ProviderRequest} request
+   * @param {Extract<import('./routing.js').RouteResult, { ok: true }>} decision
+   * @param {RequestContext} ctx
    */
-  async function handleChat(res, input, ctx) {
-    const modelId = config.models[input.model];
-    const body = buildResponsesBody({ ...input, model: modelId, stream: true });
-    const guard = createUpstreamGuard(res, upstreamTimeoutMs);
-
-    /** @type {Response} */
-    let upstream;
-    try {
-      upstream = await postResponses({ baseUrl, apiKey: config.openaiApiKey, body, signal: guard.signal, fetchImpl });
-    } catch (err) {
-      const failure = upstreamFailure(guard.state, err);
-      guard.finish();
-      throw failure;
-    }
-
-    if (!upstream.ok || !upstream.body) {
-      const message = upstream.ok ? 'OpenAI returned an empty response' : await readUpstreamError(upstream);
-      guard.finish();
-      if (guard.state.clientGone) throw new ClientGoneError('client disconnected');
-      throw new HttpError(502, message, { extra: { upstreamStatus: upstream.status } });
-    }
+  async function handleChat(res, provider, request, decision, ctx) {
+    const { value: events, guard } = await callUpstream(res, ctx, provider, (g) =>
+      provider.streamText(request, g.signal, { onActivity: g.touch }),
+    );
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -413,25 +520,27 @@ export function createApp(config) {
     /** @param {unknown} event */
     const send = (event) => write(`data: ${JSON.stringify(event)}\n\n`);
 
+    send({
+      type: 'start',
+      provider: provider.id,
+      providerLabel: provider.label,
+      model: decision.model,
+      routing: decision.how,
+      ...(decision.reason ? { note: decision.reason } : {}),
+    });
+
     const ping = setInterval(() => write(': ping\n\n'), pingIntervalMs);
     ping.unref();
 
-    const responseBody = /** @type {AsyncIterable<Uint8Array>} */ (/** @type {unknown} */ (upstream.body));
-    async function* touched() {
-      for await (const chunk of responseBody) {
-        guard.touch();
-        yield chunk;
-      }
-    }
-
     let terminal = false;
     try {
-      for await (const event of parseResponsesStream(touched())) {
+      for await (const event of events) {
         if (event.type === 'delta') {
           send({ type: 'delta', text: event.text });
         } else if (event.type === 'completed') {
           ctx.usage = event.usage;
-          send({ type: 'done', model: modelId, usage: event.usage });
+          recordUsage(provider, event.usage);
+          send({ type: 'done', provider: provider.id, model: decision.model, usage: event.usage });
           terminal = true;
           break;
         } else {
@@ -441,15 +550,15 @@ export function createApp(config) {
         }
       }
       if (!terminal) {
-        send({ type: 'error', message: 'The OpenAI stream ended before the response was complete.' });
+        send({ type: 'error', message: `The ${provider.label} stream ended before the response was complete.` });
       }
     } catch {
       if (!guard.state.clientGone) {
         send({
           type: 'error',
           message: guard.state.timedOut
-            ? `OpenAI stopped sending data for ${Math.round(upstreamTimeoutMs / 1000)} seconds.`
-            : 'The connection to OpenAI was interrupted.',
+            ? `${provider.label} stopped sending data for ${Math.round(upstreamTimeoutMs / 1000)} seconds.`
+            : `The connection to ${provider.label} was interrupted.`,
         });
       }
     } finally {
@@ -461,68 +570,40 @@ export function createApp(config) {
 
   /**
    * @param {ServerResponse} res
-   * @param {import('./validate.js').JsonRequest} input
-   * @param {{ modelKey: string | null, usage: Usage | null }} ctx
+   * @param {Provider} provider
+   * @param {ProviderRequest} request
+   * @param {Extract<import('./routing.js').RouteResult, { ok: true }>} decision
+   * @param {RequestContext} ctx
    */
-  async function handleJson(res, input, ctx) {
-    const modelId = config.models[input.model];
-    const body = buildResponsesBody({ ...input, model: modelId, stream: false, jsonSchema: input.schema });
-    const guard = createUpstreamGuard(res, upstreamTimeoutMs);
+  async function handleJson(res, provider, request, decision, ctx) {
+    const { value: result, guard } = await callUpstream(res, ctx, provider, (g) => provider.json(request, g.signal));
+    guard.finish();
 
-    /** @type {any} */
-    let json;
-    /** @type {Response} */
-    let upstream;
-    try {
-      upstream = await postResponses({ baseUrl, apiKey: config.openaiApiKey, body, signal: guard.signal, fetchImpl });
-      if (!upstream.ok) {
-        const message = await readUpstreamError(upstream);
-        if (guard.state.clientGone) throw new ClientGoneError('client disconnected');
-        throw new HttpError(502, message, { extra: { upstreamStatus: upstream.status } });
-      }
-      const text = await upstream.text();
-      try {
-        json = JSON.parse(text);
-      } catch {
-        throw new HttpError(502, 'OpenAI returned a response that is not valid JSON');
-      }
-    } catch (err) {
-      if (err instanceof HttpError || err instanceof ClientGoneError) throw err;
-      throw upstreamFailure(guard.state, err);
-    } finally {
-      guard.finish();
-    }
-
-    ctx.usage = normalizeUsage(json?.usage);
-
-    if (json?.status === 'failed') {
-      throw new HttpError(502, json?.error?.message || 'The model response failed');
-    }
-    if (json?.status === 'incomplete') {
-      const reason = json?.incomplete_details?.reason;
-      throw new HttpError(502, reason ? `The model response is incomplete (${reason})` : 'The model response is incomplete');
-    }
-
-    const { text, refusal } = extractOutputText(json);
-    if (!text && refusal) {
-      throw new HttpError(502, `The model refused to answer: ${refusal}`);
-    }
+    ctx.usage = result.usage;
+    recordUsage(provider, result.usage);
 
     let data;
     try {
-      data = JSON.parse(text);
+      data = JSON.parse(result.text);
     } catch {
       throw new HttpError(502, 'The model did not return valid JSON');
     }
 
-    sendJson(res, 200, { data, model: modelId, usage: ctx.usage });
+    sendJson(res, 200, {
+      data,
+      provider: provider.id,
+      model: decision.model,
+      usage: ctx.usage,
+      routing: decision.how,
+      ...(decision.reason ? { note: decision.reason } : {}),
+    });
   }
 
   /**
    * @param {IncomingMessage} req
    * @param {ServerResponse} res
    * @param {'chat' | 'json'} kind
-   * @param {{ modelKey: string | null, usage: Usage | null }} ctx
+   * @param {RequestContext} ctx
    */
   async function handleAi(req, res, kind, ctx) {
     const auth = checkToken(req.headers.authorization);
@@ -532,20 +613,61 @@ export function createApp(config) {
         headers: { 'WWW-Authenticate': 'Bearer' },
       });
     }
-    if (!config.openaiApiKey) {
+    if (available.length === 0) {
       discardBody(req);
-      throw new HttpError(503, 'The server has no OPENAI_API_KEY configured');
+      throw new HttpError(
+        503,
+        'The server has no AI provider configured. Set OPENAI_API_KEY (or ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY or OLLAMA_BASE_URL) in server/.env',
+        { extra: { code: 'not_configured' } },
+      );
     }
 
     const raw = await readJsonBody(req, maxBodyBytes);
-    if (kind === 'chat') {
-      const input = validateChatRequest(raw);
-      ctx.modelKey = input.model;
-      await handleChat(res, input, ctx);
+    const input = kind === 'chat' ? validateChatRequest(raw) : validateJsonRequest(raw);
+    ctx.modelKey = input.model;
+
+    /** @type {TaskKind} */
+    const taskKind = input.task ?? (kind === 'json' ? 'generation' : 'tutor');
+    const decision = route(
+      {
+        needsVision: input.messages.some((m) => m.content.some((p) => p.type === 'image')),
+        needsJson: kind === 'json',
+        approxTokens: estimateTokens(input),
+        kind: taskKind,
+        tier: input.model,
+      },
+      input.route ?? { provider: 'auto', privacy: 'any' },
+      orderFor(taskKind, available, config.routeOrders),
+    );
+    if (!decision.ok) {
+      throw new HttpError(ROUTE_ERROR_STATUS[decision.code], decision.message, { extra: { code: decision.code } });
+    }
+    const provider = /** @type {Provider} */ (available.find((p) => p.id === decision.provider));
+    ctx.provider = provider.id;
+
+    if (!provider.capabilities.local) {
+      const allowance = budget.check();
+      if (!allowance.allowed) {
+        throw new HttpError(
+          429,
+          `Today's AI budget is used up (${allowance.used} of ${allowance.limit} tokens). It resets at midnight on the server.`,
+          { headers: { 'Retry-After': String(allowance.retryAfterSec) }, extra: { code: 'budget_exceeded' } },
+        );
+      }
+    }
+
+    /** @type {ProviderRequest} */
+    const request = {
+      model: decision.model,
+      instructions: input.instructions,
+      messages: input.messages,
+      reasoning: input.reasoning,
+    };
+    if (kind === 'json') {
+      request.schema = /** @type {import('./validate.js').JsonRequest} */ (input).schema;
+      await handleJson(res, provider, request, decision, ctx);
     } else {
-      const input = validateJsonRequest(raw);
-      ctx.modelKey = input.model;
-      await handleJson(res, input, ctx);
+      await handleChat(res, provider, request, decision, ctx);
     }
   }
 
@@ -557,10 +679,11 @@ export function createApp(config) {
     const started = performance.now();
     const method = req.method ?? 'GET';
     const path = (req.url ?? '/').split('?')[0];
-    /** @type {{ modelKey: string | null, usage: Usage | null }} */
-    const ctx = { modelKey: null, usage: null };
+    /** @type {RequestContext} */
+    const ctx = { modelKey: null, provider: null, usage: null, closed: false };
 
     res.once('close', () => {
+      ctx.closed = true;
       const ms = Math.round(performance.now() - started);
       const safePath = path.replace(/[^\x21-\x7e]/g, '?').slice(0, 100);
       const fmt = (/** @type {number | null | undefined} */ n) => (typeof n === 'number' ? String(n) : '-');
@@ -568,7 +691,8 @@ export function createApp(config) {
       try {
         log(
           `${new Date().toISOString()} ${method} ${safePath} ${res.statusCode} ${ms}ms` +
-            ` model=${ctx.modelKey ?? '-'} in=${fmt(ctx.usage?.inputTokens)} out=${fmt(ctx.usage?.outputTokens)}${aborted}`,
+            ` model=${ctx.modelKey ?? '-'} provider=${ctx.provider ?? '-'}` +
+            ` in=${fmt(ctx.usage?.inputTokens)} out=${fmt(ctx.usage?.outputTokens)}${aborted}`,
         );
       } catch {
         // never let logging break a request
@@ -621,5 +745,7 @@ export function createApp(config) {
   }
 
   handler.close = () => rateLimiter.close();
+  /** Resolves when pending budget writes are done (tests). */
+  handler.flush = () => budget.flush();
   return handler;
 }

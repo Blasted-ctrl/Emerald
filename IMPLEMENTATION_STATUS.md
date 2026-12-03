@@ -81,15 +81,15 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.18 | Versioned tutor system prompt (D2 text plus D4 expansion) | ⬜ | |
-| 2.19 | 12 tutor modes, including applied-scenario partial-credit rubric | 🟡 | 8 modes exist |
-| 2.20 | Modular providers: OpenAI, Anthropic, Gemini, OpenRouter, Ollama on the companion server | ⬜ | ⛔ Live calls need the user's keys; adapters are tested against local stand-ins |
-| 2.21 | Routing by capability, manual override, active model shown, budgets, no privacy-violating fallback | ⬜ | |
-| 2.22 | Companion pairing, authentication and rate limits; Tailscale evaluated | 🟡 | Token auth and rate limits exist; pairing UX and the Tailscale write-up are missing |
+| 2.18 | Versioned tutor system prompt (D2 text plus D4 expansion) | ✅ | TUTOR_PROMPT_VERSION 2.0.0 in src/features/tutor/prompts.ts; tests/ai/prompts.test.ts |
+| 2.19 | 12 tutor modes, including applied-scenario partial-credit rubric | 🟡 | 20 modes (the original 8 plus 12) with rules, labels, hints and placeholders, grouped Learn/Practice/Check/Create; applied rubric 2/3/2/3/2 + 2 bonus; tested. The grouped picker has not been checked on the emulator yet |
+| 2.20 | Modular providers: OpenAI, Anthropic, Gemini, OpenRouter, Ollama on the companion server | 🟡 | ⛔ Live calls need the user's keys. All five adapters are built (server/src/providers) and tested with stubbed fetch: stream, JSON, errors, abort, retries |
+| 2.21 | Routing by capability, manual override, active model shown, budgets, no privacy-violating fallback | 🟡 | Pure route() with tests (Local only never falls back to the cloud), daily token budget, start event with provider and model, Settings → AI provider/model/privacy and last answer, model shown under tutor answers. The settings UI has not been checked on the emulator yet |
+| 2.22 | Companion pairing, authentication and rate limits; Tailscale evaluated | 🟡 | Token auth and rate limits exist; Tailscale evaluated in AI_PROVIDER_GUIDE.md. Pairing UX is missing |
 | 2.23 | Sources: chunks, FTS lexical search, embeddings, hybrid retrieval, reranking, citations, provenance | ⬜ | |
 | 2.24 | Context caching versus RAG policy, invalidation, metrics | ⬜ | |
 | 2.25 | Background job queue: priority, dedupe, retry, cancel, progress | ⬜ | |
-| 2.26 | Prompt-injection defences for untrusted source text | 🟡 | Material is wrapped as data; needs explicit rules and tests |
+| 2.26 | Prompt-injection defences for untrusted source text | ✅ | Material is wrapped as data, and an explicit untrusted-material rule is in every tutor prompt (tested for every mode) |
 
 ### M4 Lab and sandbox
 
@@ -149,7 +149,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.6 | Exam Command Center | 🟡 | Exam detail and study plans exist |
 | 3.7 | Strategy recognition practice, tracked separately from execution | ⬜ | |
 | 3.8 | Mathematical literacy drills | ⬜ | |
-| 3.9 | Discovery mode (problem first) | ⬜ | Tutor mode, 2.19 |
+| 3.9 | Discovery mode (problem first) | ✅ | Tutor mode "Problem-first discovery" (2.19) |
 | 3.10 | Prediction Lab: predict, simulate, compare, explain | ⬜ | Uses Lab engines |
 | 3.11 | Mistake Journal: verified versus suspected, reassessment | ⬜ | |
 | 3.12 | Why Am I Stuck: one diagnostic question at a time | ⬜ | |
@@ -167,7 +167,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.40 | Command palette and keyboard shortcuts | ⬜ | |
 | 3.41 | Saved workspaces | ⬜ | |
 | 3.42 | AI personalisation preferences; inspectable observations | ⬜ | |
-| 3.43 | Prompt versioning and an evaluation suite | ⬜ | |
+| 3.43 | Prompt versioning and an evaluation suite | 🟡 | The tutor prompt is versioned and unit-tested; no evaluation suite yet |
 | 3.44 | Daily challenges, campaigns | ⬜ | With M6 |
 | 3.45 | Scheduled and incremental backups, restore preview, Markdown and graph export | 🟡 | Manual full backup exists |
 | 3.46 | Private sync between devices | ⬜ | Optional; large scope |
@@ -179,9 +179,9 @@ A row is never marked ✅ just because a screen exists.
 | 4.1 | Typed edges with explanation, evidence, confidence and references | ⬜ | Shares tables with 2.37 |
 | 4.2 | Explore connections from notes, tutor, assessments and simulations | ⬜ | |
 | 4.3 | Concept Translator (representations) | ⬜ | |
-| 4.4 | Bridge Builder | ⬜ | Tutor mode plus prompt |
+| 4.4 | Bridge Builder | ✅ | Tutor mode: shared structure, where the analogy breaks, a transfer question |
 | 4.5 | Build It projects with milestones, hints and tests | ⬜ | |
 | 4.6 | Reverse Engineering, What If, Concept DNA | ⬜ | |
 | 4.7 | Interactive audio: pause and ask the tutor about the current segment | ⬜ | With 3.3 |
-| 4.8 | Invent It Yourself, with history labelled as documented or hypothetical | ⬜ | |
-| 4.9 | Tutor prompt expansion | ⬜ | With 2.18 |
+| 4.8 | Invent It Yourself, with history labelled as documented or hypothetical | ✅ | Tutor mode; documented history versus plausible reconstruction is labelled |
+| 4.9 | Tutor prompt expansion | ✅ | With 2.18 |

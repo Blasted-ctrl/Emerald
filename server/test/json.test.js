@@ -75,8 +75,10 @@ describe('POST /v1/json', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), {
       data: { cards: ['a', 'b'] },
+      provider: 'openai',
       model: 'model-standard',
       usage: { inputTokens: 11, outputTokens: 22 },
+      routing: 'auto',
     });
 
     const sent = upstream.requests[0];

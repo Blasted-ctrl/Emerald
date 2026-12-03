@@ -31,6 +31,24 @@ describe('validateChatRequest', () => {
     });
   });
 
+  test('accepts routing preferences and a task kind, with defaults', () => {
+    const result = validateChatRequest({
+      model: 'fast',
+      messages: [user(text())],
+      route: { provider: 'anthropic', model: 'claude-sonnet-5-5', privacy: 'local-only' },
+      task: 'grading',
+    });
+    assert.deepEqual(result.route, { provider: 'anthropic', model: 'claude-sonnet-5-5', privacy: 'local-only' });
+    assert.equal(result.task, 'grading');
+    assert.deepEqual(validateChatRequest({ model: 'fast', messages: [user(text())], route: {} }).route, {
+      provider: 'auto',
+      privacy: 'any',
+    });
+    assert.equal('route' in validateChatRequest({ model: 'fast', messages: [user(text())] }), false);
+    rejects({ model: 'fast', messages: [user(text())], route: { model: 'has spaces' } }, /route\.model/);
+    rejects({ model: 'fast', messages: [user(text())], route: { provider: 'claude.ai' } }, /route\.provider must be one of/);
+  });
+
   test('instructions and reasoning are optional', () => {
     const result = validateChatRequest({ model: 'best', messages: [user(text())] });
     assert.equal(result.instructions, undefined);

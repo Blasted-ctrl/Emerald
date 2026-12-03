@@ -17,10 +17,34 @@ describe('GET /health', () => {
     assert.deepEqual(await res.json(), { ok: true, configured: true });
   });
 
-  test('includes models with a valid token', async () => {
+  test('includes models, providers and budget with a valid token', async () => {
     const res = await fetch(`${app.url}/health`, { headers: { Authorization: `Bearer ${TOKEN}` } });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, configured: true, models: MODELS });
+    const body = await res.json();
+    assert.deepEqual(body, {
+      ok: true,
+      configured: true,
+      models: MODELS,
+      providers: [
+        {
+          id: 'openai',
+          label: 'OpenAI',
+          tiers: MODELS,
+          models: ['model-fast', 'model-standard', 'model-best'],
+          capabilities: {
+            vision: true,
+            structuredOutput: true,
+            maxContext: 400_000,
+            local: false,
+            streaming: true,
+            reasoningControl: true,
+            cost: 'paid',
+          },
+        },
+      ],
+      budget: null,
+    });
+    assert.ok(!JSON.stringify(body).includes('sk-test-key'));
   });
 
   test('a wrong token is not an error but hides models', async () => {

@@ -114,6 +114,7 @@ export async function gradeAttemptWithAi(
       messages: [{ role: 'user', content: buildParts(batch, detail) }],
       schema: SCHEMA(batch.map((q) => q.id)),
       model: gradingModel(),
+      task: 'grading',
       reasoning: 'medium',
       signal: opts.signal,
     });

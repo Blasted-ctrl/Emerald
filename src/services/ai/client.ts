@@ -4,12 +4,21 @@ import { useAiConnection } from './connection';
 import { createSseParser, createUtf8Decoder } from './sse';
 
 /**
- * Client for Emerald's AI server (`server/`). The app never talks to OpenAI
- * directly and never holds an OpenAI key: it sends the selected material to
- * the user's own server with a device access token.
+ * Client for Emerald's AI server (`server/`). The app never talks to an AI
+ * provider directly and never holds a provider key: it sends the selected
+ * material to the user's own server with a device access token, together
+ * with the routing preference (provider, model, privacy) from Settings. The
+ * server reports which provider and model answered.
  */
 
 export type ModelKey = 'standard' | 'fast' | 'best';
+
+export const PROVIDER_IDS = ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama'] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+export type ProviderChoice = 'auto' | ProviderId;
+export type Privacy = 'any' | 'local-only';
+/** What a request is for; the server can route each kind differently. */
+export type TaskKind = 'tutor' | 'grading' | 'generation' | 'planning';
 
 export type ContentPart = { type: 'text'; text: string } | { type: 'image'; dataUrl: string };
 
@@ -17,9 +26,31 @@ export type ChatMessage = { role: 'user' | 'assistant'; content: ContentPart[] }
 
 export type Usage = { inputTokens: number | null; outputTokens: number | null };
 
-export type ChatResult = { text: string; model: string; usage: Usage };
+/** The provider and model that produced an answer (provider is null with an older server). */
+export type ActiveModel = { provider: string | null; model: string; note?: string };
 
-export type AiErrorCode = 'not_configured' | 'unauthorized' | 'network' | 'server' | 'aborted' | 'rate_limited' | 'too_large';
+export type ChatResult = { text: string; model: string; provider: string | null; usage: Usage };
+
+/** A provider as listed by the server's /health (no secrets). */
+export type ServerProvider = {
+  id: string;
+  label: string;
+  tiers: Record<ModelKey, string>;
+  models: string[];
+  capabilities: { vision: boolean; structuredOutput: boolean; maxContext: number; local: boolean; reasoningControl?: boolean; cost?: 'paid' | 'free' };
+};
+
+export type AiErrorCode =
+  | 'not_configured'
+  | 'unauthorized'
+  | 'network'
+  | 'server'
+  | 'aborted'
+  | 'rate_limited'
+  | 'too_large'
+  | 'budget_exceeded'
+  | 'no_capable_provider'
+  | 'local_only_unavailable';
 
 export class AiError extends Error {
   constructor(
@@ -40,6 +71,8 @@ type RequestBase = {
   messages: ChatMessage[];
   model?: ModelKey;
   reasoning?: 'low' | 'medium' | 'high';
+  /** Lets the server route grading, generation and planning differently from the tutor. */
+  task?: TaskKind;
   signal?: AbortSignal;
 };
 
@@ -59,28 +92,74 @@ function clean(messages: ChatMessage[]): ChatMessage[] {
     .filter((m) => m.content.length > 0);
 }
 
+/** The routing preference sent with every request (older servers ignore it). */
+function routePrefs(): { provider: ProviderChoice; model?: string; privacy: Privacy } {
+  const s = useAiConnection.getState();
+  const provider = s.provider ?? 'auto';
+  return {
+    provider,
+    // A model override only means something together with a chosen provider.
+    ...(provider !== 'auto' && s.providerModel ? { model: s.providerModel } : {}),
+    privacy: s.privacy ?? 'any',
+  };
+}
+
 function body(req: RequestBase, extra: Record<string, unknown> = {}) {
   return JSON.stringify({
     model: req.model ?? useAiConnection.getState().model,
     instructions: req.instructions,
     messages: clean(req.messages),
     ...(req.reasoning ? { reasoning: req.reasoning } : {}),
+    ...(req.task ? { task: req.task } : {}),
+    route: routePrefs(),
     ...extra,
   });
 }
 
+/** Remembers which model answered, for Settings. */
+function noteActive(active: ActiveModel) {
+  useAiConnection.getState().noteActive?.(active);
+}
+
+/** Human messages for the server's routing and budget error codes. */
+export function messageForCode(code: string, serverMessage: string): AiError | null {
+  switch (code) {
+    case 'budget_exceeded':
+      return new AiError(
+        'budget_exceeded',
+        "Today's AI budget on your server is used up, so nothing was sent. It resets at midnight; to allow more, raise EMERALD_DAILY_TOKEN_BUDGET in server/.env.",
+      );
+    case 'no_capable_provider':
+      return new AiError(
+        'no_capable_provider',
+        `None of the AI models on your server can handle this request${serverMessage ? ` (${serverMessage.replace(/\.$/, '')})` : ''}. Try fewer pages or images, or choose another provider in Settings.`,
+      );
+    case 'local_only_unavailable':
+      return new AiError(
+        'local_only_unavailable',
+        'Local only is on, but your AI server has no local model set up, so nothing was sent. Set OLLAMA_BASE_URL on the server, or choose Any provider under Privacy in Settings.',
+      );
+    default:
+      return null;
+  }
+}
+
 async function errorFrom(res: { status: number; text: () => Promise<string> }): Promise<AiError> {
   let message = '';
+  let code = '';
   try {
-    const parsed = JSON.parse(await res.text()) as { error?: { message?: string } };
+    const parsed = JSON.parse(await res.text()) as { error?: { message?: string; code?: string } };
     message = parsed.error?.message ?? '';
+    code = parsed.error?.code ?? '';
   } catch {
     // not JSON
   }
+  const coded = messageForCode(code, message);
+  if (coded) return coded;
   if (res.status === 401) return new AiError('unauthorized', 'The AI server rejected the access token. Check it in Settings.');
   if (res.status === 429) return new AiError('rate_limited', message || 'Too many requests. Wait a minute and try again.');
   if (res.status === 413) return new AiError('too_large', 'That is too much material for one request. Select fewer pages or images.');
-  if (res.status === 503) return new AiError('server', message || 'The AI server has no OpenAI key configured.');
+  if (res.status === 503) return new AiError('server', message || 'The AI server has no AI provider configured.');
   return new AiError('server', message || `The AI server returned an error (${res.status}).`);
 }
 
@@ -123,26 +202,41 @@ function readWithin<T>(read: () => Promise<T>, ms: number): Promise<T> {
   });
 }
 
-export async function streamChat(req: RequestBase & { onDelta: (text: string) => void; idleTimeoutMs?: number }): Promise<ChatResult> {
+export async function streamChat(
+  req: RequestBase & {
+    onDelta: (text: string) => void;
+    /** Called once the server has picked the provider and model. */
+    onStart?: (active: ActiveModel) => void;
+    idleTimeoutMs?: number;
+  },
+): Promise<ChatResult> {
   const res = await send('/v1/chat', body(req), req.signal);
   if (!res.ok) throw await errorFrom(res);
   if (!res.body) throw new AiError('server', 'The AI server sent an empty response.');
 
   let text = '';
-  let done: { model: string; usage: Usage } | null = null;
+  let started: ActiveModel | null = null;
+  let done: { model: string; provider: string | null; usage: Usage } | null = null;
   let failure: string | null = null;
   const parser = createSseParser((data) => {
-    let event: { type?: string; text?: string; message?: string; model?: string; usage?: Usage };
+    let event: { type?: string; text?: string; message?: string; model?: string; provider?: string; note?: string; usage?: Usage };
     try {
       event = JSON.parse(data);
     } catch {
       return;
     }
-    if (event.type === 'delta' && typeof event.text === 'string') {
+    if (event.type === 'start' && typeof event.model === 'string') {
+      started = { provider: event.provider ?? null, model: event.model, ...(event.note ? { note: event.note } : {}) };
+      req.onStart?.(started);
+    } else if (event.type === 'delta' && typeof event.text === 'string') {
       text += event.text;
       req.onDelta(event.text);
     } else if (event.type === 'done') {
-      done = { model: event.model ?? '', usage: event.usage ?? { inputTokens: null, outputTokens: null } };
+      done = {
+        model: event.model ?? (started as ActiveModel | null)?.model ?? '',
+        provider: event.provider ?? (started as ActiveModel | null)?.provider ?? null,
+        usage: event.usage ?? { inputTokens: null, outputTokens: null },
+      };
     } else if (event.type === 'error') {
       failure = event.message ?? 'The answer stopped unexpectedly.';
     }
@@ -169,36 +263,76 @@ export async function streamChat(req: RequestBase & { onDelta: (text: string) =>
   }
   if (failure) throw new AiError('server', failure);
   if (!done) throw new AiError('network', 'The answer was cut off before it finished.');
-  const finished = done as { model: string; usage: Usage };
-  return { text, model: finished.model, usage: finished.usage };
+  const finished = done as { model: string; provider: string | null; usage: Usage };
+  const note = (started as ActiveModel | null)?.note;
+  noteActive({ provider: finished.provider, model: finished.model, ...(note ? { note } : {}) });
+  return { text, model: finished.model, provider: finished.provider, usage: finished.usage };
 }
 
 export type JsonSchema = { name: string; schema: Record<string, unknown> };
 
+export type JsonResult<T> = { data: T; model: string; provider: string | null; usage: Usage };
+
 /** Asks for output that matches a JSON schema (strict structured output). */
-export async function requestJson<T>(req: RequestBase & { schema: JsonSchema }): Promise<{ data: T; model: string; usage: Usage }> {
+export async function requestJson<T>(req: RequestBase & { schema: JsonSchema }): Promise<JsonResult<T>> {
   const res = await send('/v1/json', body(req, { schema: req.schema }), req.signal);
   if (!res.ok) throw await errorFrom(res);
+  let parsed: { data: T; model: string; provider?: string; usage: Usage; note?: string };
   try {
-    return (await res.json()) as { data: T; model: string; usage: Usage };
+    parsed = (await res.json()) as typeof parsed;
   } catch {
     throw new AiError('server', 'The AI server sent a response that could not be read.');
   }
+  const provider = parsed.provider ?? null;
+  noteActive({ provider, model: parsed.model, ...(parsed.note ? { note: parsed.note } : {}) });
+  return { data: parsed.data, model: parsed.model, provider, usage: parsed.usage };
 }
 
-/** Checks the server address and token. */
-export async function checkConnection(serverUrl: string, token: string): Promise<{ ok: boolean; configured: boolean; message: string; models?: Record<ModelKey, string> }> {
+export type ConnectionCheck = {
+  ok: boolean;
+  configured: boolean;
+  message: string;
+  models?: Record<ModelKey, string>;
+  /** Providers the server has configured (empty with an older server). */
+  providers?: ServerProvider[];
+};
+
+/** Checks the server address and token, and reads the configured providers. */
+export async function checkConnection(serverUrl: string, token: string): Promise<ConnectionCheck> {
   const base = serverUrl.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(base)) return { ok: false, configured: false, message: 'The address must start with http:// or https://' };
   try {
     const res = await expoFetch(`${base}/health`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) return { ok: false, configured: false, message: `The server answered with status ${res.status}.` };
-    const data = (await res.json()) as { ok?: boolean; configured?: boolean; models?: Record<ModelKey, string> };
+    const data = (await res.json()) as { ok?: boolean; configured?: boolean; models?: Record<ModelKey, string>; providers?: ServerProvider[] };
     if (!data.ok) return { ok: false, configured: false, message: 'That address does not look like an Emerald AI server.' };
     if (!data.models) return { ok: false, configured: !!data.configured, message: 'Server found, but the access token is wrong.' };
-    if (!data.configured) return { ok: false, configured: false, message: 'Server and token are fine, but the server has no OpenAI key yet (server/.env).', models: data.models };
-    return { ok: true, configured: true, message: 'Connected', models: data.models };
+    const providers = Array.isArray(data.providers) ? data.providers.filter(isServerProvider) : [];
+    if (!data.configured) {
+      return { ok: false, configured: false, message: 'Server and token are fine, but the server has no AI provider configured yet (server/.env).', models: data.models, providers };
+    }
+    const names = providers.map((p) => p.label).join(', ');
+    return { ok: true, configured: true, message: names ? `Connected · ${names}` : 'Connected', models: data.models, providers };
   } catch (e) {
     return { ok: false, configured: false, message: `Could not reach ${base} (${e instanceof Error ? e.message : String(e)}).` };
   }
+}
+
+function isServerProvider(p: unknown): p is ServerProvider {
+  const v = p as Partial<ServerProvider> | null;
+  return (
+    !!v &&
+    typeof v.id === 'string' &&
+    typeof v.label === 'string' &&
+    !!v.tiers &&
+    Array.isArray(v.models) &&
+    v.models.every((m) => typeof m === 'string') &&
+    !!v.capabilities
+  );
+}
+
+/** Short label for the model that answered, e.g. "claude-sonnet-5-5 · anthropic". */
+export function activeModelLabel(active: Pick<ActiveModel, 'provider' | 'model'> | null | undefined): string {
+  if (!active?.model) return '';
+  return active.provider ? `${active.model} · ${active.provider}` : active.model;
 }

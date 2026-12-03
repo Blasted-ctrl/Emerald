@@ -128,6 +128,7 @@ export async function generateExam(opts: GenerateOptions): Promise<GenerateResul
     messages: [{ role: 'user', content: request }],
     schema: schemaFor(opts.types),
     model: gradingModel(),
+    task: 'generation',
     reasoning: 'medium',
     signal: opts.signal,
   });

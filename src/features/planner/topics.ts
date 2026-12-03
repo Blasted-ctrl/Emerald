@@ -90,6 +90,7 @@ export async function aiSessions(opts: {
   ].filter(Boolean);
   const result = await requestJson<AiPlan>({
     model: 'standard',
+    task: 'planning',
     reasoning: 'medium',
     instructions: [
       'You plan exam revision for a university student. For each fixed session, decide what to study.',

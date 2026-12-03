@@ -68,6 +68,7 @@ export async function startApp(overrides = {}) {
     accessToken: TOKEN,
     models: { ...MODELS },
     openaiBaseUrl: 'http://127.0.0.1:9/v1',
+    retryDelayMs: 0,
     log: (line) => logs.push(line),
     ...overrides,
   });
@@ -129,12 +130,14 @@ export function post(url, body, { token = TOKEN, signal } = {}) {
 }
 
 /**
- * Reads an SSE response from the app into parsed `data:` events and raw comments.
+ * Reads an SSE response from the app into parsed `data:` events and raw
+ * comments. The `start` event (provider and model, always first) is returned
+ * separately so `events` holds the answer itself.
  * @param {Response} response
  */
 export async function readAppSse(response) {
   const text = await response.text();
-  const events = [];
+  const all = [];
   const comments = [];
   for (const block of text.split('\n\n')) {
     if (block === '') continue;
@@ -142,9 +145,11 @@ export async function readAppSse(response) {
       comments.push(block);
       continue;
     }
-    if (block.startsWith('data: ')) events.push(JSON.parse(block.slice(6)));
+    if (block.startsWith('data: ')) all.push(JSON.parse(block.slice(6)));
   }
-  return { text, events, comments };
+  const start = all[0]?.type === 'start' ? all[0] : null;
+  if (all.slice(1).some((e) => e.type === 'start')) throw new Error('start event must come first and only once');
+  return { text, events: start ? all.slice(1) : all, start, comments };
 }
 
 /**

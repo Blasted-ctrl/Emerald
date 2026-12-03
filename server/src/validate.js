@@ -4,6 +4,9 @@
 
 export const MODEL_KEYS = /** @type {const} */ (['standard', 'fast', 'best']);
 export const REASONING_EFFORTS = /** @type {const} */ (['low', 'medium', 'high']);
+export const ROUTE_PROVIDERS = /** @type {const} */ (['auto', 'openai', 'anthropic', 'gemini', 'openrouter', 'ollama']);
+export const TASKS = /** @type {const} */ (['tutor', 'grading', 'generation', 'planning']);
+export const PRIVACY = /** @type {const} */ (['any', 'local-only']);
 
 export const LIMITS = Object.freeze({
   instructionsMaxChars: 20_000,
@@ -12,6 +15,7 @@ export const LIMITS = Object.freeze({
   maxPartsPerMessage: 50,
   maxImages: 20,
   schemaNameMaxChars: 64,
+  modelIdMaxChars: 200,
 });
 
 /**
@@ -19,11 +23,15 @@ export const LIMITS = Object.freeze({
  * @typedef {'low' | 'medium' | 'high'} ReasoningEffort
  * @typedef {{ type: 'text', text: string } | { type: 'image', dataUrl: string }} ContentPart
  * @typedef {{ role: 'user' | 'assistant', content: ContentPart[] }} ChatMessage
+ * @typedef {'tutor' | 'grading' | 'generation' | 'planning'} TaskKind
+ * @typedef {{ provider: string, model?: string, privacy: 'any' | 'local-only' }} RoutePrefs
  * @typedef {{
  *   model: ModelKey,
  *   instructions: string | undefined,
  *   messages: ChatMessage[],
  *   reasoning: ReasoningEffort | undefined,
+ *   route?: RoutePrefs,
+ *   task?: TaskKind,
  * }} ChatRequest
  * @typedef {ChatRequest & { schema: { name: string, schema: Record<string, unknown> } }} JsonRequest
  */
@@ -44,6 +52,42 @@ function isPlainObject(value) {
 const DATA_URL_PREFIX = /^data:image\/(png|jpeg|jpg|webp);base64,/i;
 const BASE64_BODY = /^[A-Za-z0-9+/]+={0,2}$/;
 const SCHEMA_NAME = /^[A-Za-z0-9_-]+$/;
+const MODEL_ID = /^[A-Za-z0-9._:/@+-]+$/;
+
+/**
+ * Validates the optional routing preferences:
+ * `{ provider?: 'auto' | id, model?: string, privacy?: 'any' | 'local-only' }`.
+ * @param {unknown} value
+ * @returns {RoutePrefs}
+ */
+function validateRoute(value) {
+  if (!isPlainObject(value)) {
+    throw new ValidationError('route must be an object like { "provider": "auto", "privacy": "any" }');
+  }
+  const { provider, model, privacy } = value;
+  if (provider !== undefined && provider !== null) {
+    if (typeof provider !== 'string' || !(/** @type {readonly string[]} */ (ROUTE_PROVIDERS)).includes(provider)) {
+      throw new ValidationError(`route.provider must be one of: ${ROUTE_PROVIDERS.join(', ')}`);
+    }
+  }
+  if (model !== undefined && model !== null && model !== '') {
+    if (typeof model !== 'string' || model.length > LIMITS.modelIdMaxChars || !MODEL_ID.test(model)) {
+      throw new ValidationError('route.model must be a model id (letters, digits and . _ : / @ + -)');
+    }
+  }
+  if (privacy !== undefined && privacy !== null) {
+    if (typeof privacy !== 'string' || !(/** @type {readonly string[]} */ (PRIVACY)).includes(privacy)) {
+      throw new ValidationError(`route.privacy must be one of: ${PRIVACY.join(', ')}`);
+    }
+  }
+  /** @type {RoutePrefs} */
+  const clean = {
+    provider: typeof provider === 'string' ? provider : 'auto',
+    privacy: privacy === 'local-only' ? 'local-only' : 'any',
+  };
+  if (typeof model === 'string' && model !== '') clean.model = model;
+  return clean;
+}
 
 /**
  * Validates an image data URL and returns it with a normalised media type
@@ -78,7 +122,7 @@ export function validateChatRequest(body) {
     throw new ValidationError('Request body must be a JSON object');
   }
 
-  const { model, instructions, messages, reasoning } = body;
+  const { model, instructions, messages, reasoning, route, task } = body;
 
   if (typeof model !== 'string' || !MODEL_KEYS.includes(/** @type {ModelKey} */ (model))) {
     throw new ValidationError(`model must be one of: ${MODEL_KEYS.join(', ')}`);
@@ -160,12 +204,23 @@ export function validateChatRequest(body) {
     throw new ValidationError('The last message must have role "user"');
   }
 
-  return {
+  if (task !== undefined && task !== null) {
+    if (typeof task !== 'string' || !(/** @type {readonly string[]} */ (TASKS)).includes(task)) {
+      throw new ValidationError(`task must be one of: ${TASKS.join(', ')}`);
+    }
+  }
+
+  /** @type {ChatRequest} */
+  const result = {
     model: /** @type {ModelKey} */ (model),
     instructions: typeof instructions === 'string' && instructions.length > 0 ? instructions : undefined,
     messages: cleanMessages,
     reasoning: typeof reasoning === 'string' ? /** @type {ReasoningEffort} */ (reasoning) : undefined,
   };
+  // Optional fields are only present when sent, so older clients see no change.
+  if (route !== undefined && route !== null) result.route = validateRoute(route);
+  if (typeof task === 'string') result.task = /** @type {TaskKind} */ (task);
+  return result;
 }
 
 /**

@@ -19,7 +19,8 @@ import { fontFamily, radius, space } from '@/theme/tokens';
 
 import { makeCardsFromAnswer } from './actions';
 import { MessageView } from './MessageView';
-import { modeInfo, MODES } from './prompts';
+import { ModePicker } from './ModePicker';
+import { modeInfo } from './prompts';
 import { useTutorChat } from './useTutorChat';
 
 export function ChatPane({
@@ -117,25 +118,7 @@ export function ChatPane({
           <IconButton icon={Trash} label="Delete conversation" onPress={remove} />
           {accessory}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modes}>
-          {MODES.map((m) => {
-            const on = m.mode === conversation.mode;
-            return (
-              <PressableScale
-                key={m.mode}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityHint={m.hint}
-                onPress={() => update({ mode: m.mode })}
-                style={[styles.mode, { backgroundColor: on ? colors.accentSoft : colors.raised, borderColor: on ? colors.accent : colors.hairline }]}
-              >
-                <Text variant="label" tone={on ? 'accent' : 'secondary'}>
-                  {m.label}
-                </Text>
-              </PressableScale>
-            );
-          })}
-        </ScrollView>
+        <ModePicker mode={conversation.mode} onChange={(mode) => update({ mode })} />
         <MaterialPicker value={conversation.context} onChange={(context) => update({ context })} courseId={conversation.courseId} allowPhotos={false} />
       </View>
 
@@ -168,6 +151,7 @@ export function ChatPane({
             liveText={chat.live?.messageId === m.id ? chat.live.text : undefined}
             livePhase={chat.live?.messageId === m.id ? chat.live.phase : undefined}
             liveProgress={chat.live?.messageId === m.id ? chat.live.progress : undefined}
+            liveModel={chat.live?.messageId === m.id ? chat.live.model : undefined}
             isLast={m.id === lastId}
             busy={chat.busy || cardsBusy}
             onRetry={() => chat.retry().catch(showError)}
@@ -326,8 +310,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { gap: space[3], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  modes: { gap: space[2], paddingRight: space[4] },
-  mode: { minHeight: 36, paddingHorizontal: space[3], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   messages: { gap: space[6], paddingVertical: space[6], maxWidth: 920, width: '100%', alignSelf: 'center' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   composerWrap: { gap: space[2], paddingTop: space[3], paddingBottom: space[4], borderTopWidth: StyleSheet.hairlineWidth },

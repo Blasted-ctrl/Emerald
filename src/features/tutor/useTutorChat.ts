@@ -3,17 +3,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { db } from '@/database/client';
 import { aiUsageRepo } from '@/database/repositories/aiUsage';
 import { titleFrom, tutorRepo, type Conversation, type TutorMessage } from '@/database/repositories/tutor';
-import { AiError, isAbort, streamChat, type ChatMessage, type ContentPart } from '@/services/ai/client';
+import { activeModelLabel, AiError, isAbort, streamChat, type ChatMessage, type ContentPart } from '@/services/ai/client';
 import { buildMaterial, summarize, type MaterialItem } from '@/services/ai/material';
 import { mutate } from '@/stores/dataStore';
 import { readableError } from '@/stores/overlayStore';
 
-import { tutorInstructions } from './prompts';
+import { needsReasoning, tutorInstructions } from './prompts';
 
 /** How many earlier messages are sent back as context. */
 const HISTORY_LIMIT = 30;
 
-export type LiveAnswer = { messageId: string; text: string; phase: 'preparing' | 'streaming'; progress: string | null };
+export type LiveAnswer = {
+  messageId: string;
+  text: string;
+  phase: 'preparing' | 'streaming';
+  progress: string | null;
+  /** The model the server picked, once it has (shown while the answer streams). */
+  model?: string | null;
+};
 
 function today(): string {
   return new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
@@ -43,12 +50,13 @@ export function useTutorChat(conversation: Conversation | null, messages: TutorM
       setLive({ messageId: assistantId, text: '', phase: 'preparing', progress: null });
 
       let text = '';
+      let model: string | null = null;
       let lastFlush = 0;
       const flush = (force = false) => {
         const now = Date.now();
         if (!force && now - lastFlush < 60) return;
         lastFlush = now;
-        setLive({ messageId: assistantId, text, phase: 'streaming', progress: null });
+        setLive({ messageId: assistantId, text, phase: 'streaming', progress: null, model });
       };
 
       try {
@@ -78,8 +86,13 @@ export function useTutorChat(conversation: Conversation | null, messages: TutorM
         const result = await streamChat({
           instructions: tutorInstructions({ mode: conv.mode, courseName: conv.courseName, hasMaterial: !!material?.parts.length, today: today() }),
           messages: request,
-          reasoning: conv.mode === 'check' || conv.mode === 'study_guide' ? 'medium' : undefined,
+          reasoning: needsReasoning(conv.mode) ? 'medium' : undefined,
+          task: 'tutor',
           signal: abort.signal,
+          onStart: (active) => {
+            model = activeModelLabel(active);
+            setLive({ messageId: assistantId, text, phase: 'streaming', progress: null, model });
+          },
           onDelta: (d) => {
             text += d;
             flush();

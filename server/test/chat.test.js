@@ -184,13 +184,14 @@ describe('POST /v1/chat', () => {
     assert.match(res.headers.get('content-type') ?? '', /^text\/event-stream/);
     assert.equal(res.headers.get('cache-control'), 'no-cache');
 
-    const { text, events } = await readAppSse(res);
+    const { text, events, start } = await readAppSse(res);
     assert.ok(text.endsWith('\n\n'));
+    assert.deepEqual(start, { type: 'start', provider: 'openai', providerLabel: 'OpenAI', model: 'model-best', routing: 'auto' });
     assert.deepEqual(events, [
       { type: 'delta', text: 'Photo' },
       { type: 'delta', text: 'synthesis ' },
       { type: 'delta', text: 'makes sugar 🌱' },
-      { type: 'done', model: 'model-best', usage: { inputTokens: 42, outputTokens: 7 } },
+      { type: 'done', provider: 'openai', model: 'model-best', usage: { inputTokens: 42, outputTokens: 7 } },
     ]);
 
     assert.equal(upstream.requests.length, 1);
@@ -225,7 +226,7 @@ describe('POST /v1/chat', () => {
     });
     const res = await post(`${app.url}/v1/chat`, chatBody({ model: 'fast' }));
     const { events } = await readAppSse(res);
-    assert.deepEqual(events.at(-1), { type: 'done', model: 'model-fast', usage: { inputTokens: null, outputTokens: null } });
+    assert.deepEqual(events.at(-1), { type: 'done', provider: 'openai', model: 'model-fast', usage: { inputTokens: null, outputTokens: null } });
     assert.equal('reasoning' in upstream.requests[0].body, false);
     assert.equal(upstream.requests[0].body.model, 'model-fast');
   });
@@ -324,7 +325,7 @@ describe('POST /v1/chat', () => {
     await new Promise((r) => setTimeout(r, 20));
     const lines = app.logs.slice(before);
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /POST \/v1\/chat 200 \d+ms model=standard in=5 out=6$/);
+    assert.match(lines[0], /POST \/v1\/chat 200 \d+ms model=standard provider=openai in=5 out=6$/);
     assert.ok(app.logs.every((line) => !line.includes(secret) && !line.includes('sk-test-key')));
   });
 });

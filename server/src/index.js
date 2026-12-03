@@ -26,8 +26,17 @@ if (!config.accessToken) {
 if (config.accessToken.length < 24) {
   console.warn('[emerald-server] Warning: EMERALD_ACCESS_TOKEN is short. Use "npm run token" to generate a strong one.');
 }
-if (!config.openaiApiKey) {
-  console.warn('[emerald-server] Warning: OPENAI_API_KEY is not set. AI requests will fail with 503 until it is.');
+const configuredProviders = [
+  config.openaiApiKey ? 'openai' : null,
+  config.providers?.anthropic?.apiKey ? 'anthropic' : null,
+  config.providers?.gemini?.apiKey ? 'gemini' : null,
+  config.providers?.openrouter?.apiKey ? 'openrouter' : null,
+  config.providers?.ollama?.baseUrl ? 'ollama' : null,
+].filter(Boolean);
+if (configuredProviders.length === 0) {
+  console.warn(
+    '[emerald-server] Warning: no AI provider is configured (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY or OLLAMA_BASE_URL). AI requests will fail with 503.',
+  );
 }
 
 const app = createApp(config);
@@ -60,10 +69,11 @@ server.listen(config.port, config.host, () => {
     }
   }
 
-  console.log(
-    `[emerald-server] Models: standard=${config.models.standard} fast=${config.models.fast} best=${config.models.best}`,
-  );
-  console.log(`[emerald-server] OpenAI key configured: ${config.openaiApiKey ? 'yes' : 'no'}`);
+  const order = (config.providerOrder ?? []).filter((id) => configuredProviders.includes(id));
+  console.log(`[emerald-server] Providers (preference order): ${order.length ? order.join(', ') : 'none'}`);
+  if (config.dailyTokenBudget) {
+    console.log(`[emerald-server] Daily token budget for cloud providers: ${config.dailyTokenBudget}`);
+  }
 });
 
 let shuttingDown = false;

@@ -4,7 +4,36 @@ import { createId } from '@/utils/id';
 
 import type { SqlDatabase } from '../types';
 
-export type TutorMode = 'explain' | 'teach' | 'guide' | 'quiz' | 'check' | 'exam_prep' | 'summarize' | 'study_guide';
+/**
+ * Stored as plain text in ai_conversations.mode (no CHECK constraint), so new
+ * modes need no migration; unknown values read back as 'explain'.
+ */
+export const TUTOR_MODES = [
+  // The original eight (ids are stored in existing conversations; never rename).
+  'explain',
+  'teach',
+  'guide',
+  'quiz',
+  'check',
+  'exam_prep',
+  'summarize',
+  'study_guide',
+  // Added with tutor prompt 2.0.0.
+  'discovery',
+  'first_principles',
+  'professor',
+  'explain_notes',
+  'active_recall',
+  'challenge',
+  'research',
+  'teach_back',
+  'why_stuck',
+  'bridge',
+  'invent',
+  'applied',
+] as const;
+
+export type TutorMode = (typeof TUTOR_MODES)[number];
 
 export type MessageStatus = 'pending' | 'streaming' | 'complete' | 'error' | 'stopped';
 
@@ -78,7 +107,7 @@ type MessageRow = {
   created_at: number;
 };
 
-const MODES: readonly TutorMode[] = ['explain', 'teach', 'guide', 'quiz', 'check', 'exam_prep', 'summarize', 'study_guide'];
+const MODES: readonly TutorMode[] = TUTOR_MODES;
 
 function parseJson<T>(text: string | null, fallback: T): T {
   if (!text) return fallback;

@@ -34,6 +34,8 @@ yarn-error.*
 .env
 .env*.local
 server/.env
+# daily token budget counter written by the AI server
+server/usage-budget.json*
 
 # tests
 coverage/
