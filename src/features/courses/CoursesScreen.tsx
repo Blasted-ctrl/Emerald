@@ -25,7 +25,7 @@ import { loadCourseSummaries, type CourseSummary } from './queries';
 
 export function CoursesScreen() {
   const router = useRouter();
-  const { isWide, isTablet } = useLayout();
+  const { contentWidth } = useLayout();
   const { data, error, loading, reload } = useQuery(loadCourseSummaries, [
     'courses',
     'assignments',
@@ -36,7 +36,7 @@ export function CoursesScreen() {
 
   const active = data?.filter((c) => !c.archivedAt) ?? [];
   const archived = data?.filter((c) => c.archivedAt) ?? [];
-  const columns = isWide ? 3 : isTablet ? 2 : 1;
+  const columns = contentWidth >= 1000 ? 3 : contentWidth >= 600 ? 2 : 1;
 
   return (
     <Screen

@@ -19,11 +19,11 @@ import { WeakTopicsPanel } from './WeakTopicsPanel';
 /** Practice exams of one course with its weak topics, for the course workspace. */
 export function CoursePractice({ courseId }: { courseId: ID }) {
   const router = useRouter();
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   const { data, error, reload } = useQuery(() => practiceRepo.list(db(), { courseId }), ['practice', 'courses'], [courseId]);
 
   return (
-    <View style={[styles.columns, !isTablet && styles.stack]}>
+    <View style={[styles.columns, !twoColumns && styles.stack]}>
       <View style={[styles.main, { gap: space[4] }]}>
         <View style={styles.actions}>
           <Button

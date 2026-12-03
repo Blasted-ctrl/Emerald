@@ -38,7 +38,7 @@ export function promptPreview(prompt: string): string {
 export function ExamDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   const { data, loading, error, reload } = useQuery(() => loadExam(id), ['practice', 'courses'], [id]);
 
   if (loading) return <Screen title="" back>{null}</Screen>;
@@ -87,7 +87,7 @@ export function ExamDetailScreen() {
         </>
       }
     >
-      <View style={[styles.columns, !isTablet && styles.stack]}>
+      <View style={[styles.columns, !twoColumns && styles.stack]}>
         <View style={[styles.main, { gap: space[6] }]}>
           {exam.description ? (
             <Text variant="body" tone="secondary">

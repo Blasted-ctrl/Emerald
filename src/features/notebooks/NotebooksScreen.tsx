@@ -15,8 +15,8 @@ import { PagePreview } from './PaperPreview';
 
 export function NotebookGrid({ notebooks }: { notebooks: NotebookSummary[] }) {
   const router = useRouter();
-  const { isWide, isTablet } = useLayout();
-  const columns = isWide ? 5 : isTablet ? 3 : 2;
+  const { contentWidth } = useLayout();
+  const columns = contentWidth >= 1000 ? 5 : contentWidth >= 600 ? 3 : 2;
   return (
     <View style={styles.grid}>
       {notebooks.map((n) => (

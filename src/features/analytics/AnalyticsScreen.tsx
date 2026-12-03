@@ -93,7 +93,7 @@ export function AnalyticsScreen() {
   const controls = (
     <View style={styles.controls}>
       <View style={[styles.periodRow, !isTablet && styles.periodPhone]}>
-        <View style={isTablet ? { width: 420 } : undefined}>
+        <View style={isTablet ? { width: 420 } : { width: '100%' }}>
           <SegmentedControl options={periods} value={period} onChange={setPeriod} accessibilityLabel="Period" />
         </View>
         {data ? (

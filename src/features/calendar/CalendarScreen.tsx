@@ -39,7 +39,9 @@ function shift(view: View3, anchor: number, dir: 1 | -1): number {
  */
 export function CalendarScreen() {
   const router = useRouter();
-  const { isTablet, isWide } = useLayout();
+  const { isTablet, contentWidth } = useLayout();
+  // The month grid and the day's agenda side by side need about 960 points.
+  const isWide = contentWidth >= 960;
   const weekStartsOn = useSetting('weekStartsOn');
   const now = useNow(60_000);
   const [view, setView] = useState<View3>('week');
@@ -115,7 +117,7 @@ export function CalendarScreen() {
           {data.map((d, i) => (
             <View key={d.day}>
               {i > 0 ? <Divider /> : null}
-              <WeekDayRow day={d} now={now} />
+              <WeekDayRow day={d} now={now} compact={!isTablet} />
             </View>
           ))}
         </Card>
@@ -147,7 +149,7 @@ function DayAgenda({ day, now }: { day: Day; now: number }) {
   );
 }
 
-function WeekDayRow({ day, now }: { day: Day; now: number }) {
+function WeekDayRow({ day, now, compact }: { day: Day; now: number; compact?: boolean }) {
   const today = isSameDay(day.day, now);
   return (
     <View style={styles.day}>
@@ -165,7 +167,7 @@ function WeekDayRow({ day, now }: { day: Day; now: number }) {
             Nothing scheduled
           </Text>
         ) : (
-          day.entries.map((e) => <EntryRow key={e.key} entry={e} />)
+          day.entries.map((e) => <EntryRow key={e.key} entry={e} compact={compact} />)
         )}
       </View>
     </View>

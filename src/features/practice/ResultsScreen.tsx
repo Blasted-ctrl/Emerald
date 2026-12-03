@@ -61,7 +61,7 @@ function topicBreakdown(detail: AttemptDetail): TopicRow[] {
 
 function Results({ detail }: { detail: AttemptDetail }) {
   const router = useRouter();
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   const aiReady = useAiConfigured();
   const { attempt, exam, questions } = detail;
   const ratio = attempt.maxScore ? (attempt.score ?? 0) / attempt.maxScore : null;
@@ -125,7 +125,7 @@ function Results({ detail }: { detail: AttemptDetail }) {
         .join('  ·  ')}
       actions={<Button label="Retake" icon={RotateCcw} variant="primary" onPress={() => router.push({ pathname: '/exams/start', params: { examId: exam.id } })} />}
     >
-      <View style={[styles.columns, !isTablet && styles.stack]}>
+      <View style={[styles.columns, !twoColumns && styles.stack]}>
         <View style={[styles.main, { gap: space[5] }]}>
           {questions.map((q, i) => (
             <ResultQuestion key={q.id} attemptId={attempt.id} question={q} index={i} answer={detail.answers[q.id]} />

@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 import { migrate } from './migrations';
 import type { RunResult, SqlDatabase, SqlValue } from './types';
@@ -50,11 +51,28 @@ let opening: Promise<ExpoSqlDatabase> | null = null;
  * Opens the database once, enables integrity features and applies pending
  * migrations. Safe to call repeatedly.
  */
+/**
+ * In the browser preview the database file is locked by the previous page's
+ * worker for a moment after a reload; retry briefly instead of failing.
+ * On Android the first attempt succeeds or the error is real.
+ */
+async function openWithRetry() {
+  const attempts = Platform.OS === 'web' ? 6 : 1;
+  for (let i = 0; ; i++) {
+    try {
+      return await SQLite.openDatabaseAsync(DATABASE_NAME);
+    } catch (e) {
+      if (i >= attempts - 1) throw e;
+      await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+    }
+  }
+}
+
 export function openDatabase(): Promise<SqlDatabase> {
   if (instance) return Promise.resolve(instance);
   if (!opening) {
     opening = (async () => {
-      const raw = await SQLite.openDatabaseAsync(DATABASE_NAME);
+      const raw = await openWithRetry();
       // foreign_keys is per-connection and cannot change inside a transaction.
       await raw.execAsync('PRAGMA foreign_keys = ON;');
       await raw.execAsync('PRAGMA journal_mode = WAL;').catch(() => undefined);

@@ -40,14 +40,14 @@ export function AiSection() {
       {/* Remounts with the stored values, so the drafts never go stale. */}
       <ConnectionForm key={`${conn.serverUrl}|${conn.hasToken}`} />
       <Divider />
-      <View style={styles.row}>
-        <View style={{ flex: 1, gap: 2 }}>
+      <View style={styles.stacked}>
+        <View style={{ gap: 2 }}>
           <Text variant="body">Model</Text>
           <Text variant="small" tone="secondary">
-            Fast is cheapest, Best is the most capable. Exams and grading use at least Standard.
+            Fast is cheapest, Best is the most capable. Exams and grading always use at least Standard.
           </Text>
         </View>
-        <View style={{ width: 280 }}>
+        <View>
           <SegmentedControl<ModelKey>
             accessibilityLabel="AI model"
             value={conn.model}
@@ -171,5 +171,6 @@ function UsageSummary() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, flexWrap: 'wrap' },
+  stacked: { gap: space[3], paddingVertical: space[3] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
 });

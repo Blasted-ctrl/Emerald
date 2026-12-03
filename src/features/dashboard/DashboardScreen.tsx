@@ -44,7 +44,7 @@ import { WeekChart } from './WeekChart';
 
 export function DashboardScreen() {
   const router = useRouter();
-  const { isWide, isTablet } = useLayout();
+  const { isWide, isTablet, twoColumns } = useLayout();
   const settings = useSettingsStore((s) => s.settings);
   const now = useNow(60_000);
   // Reload when the calendar day changes while the screen stays open.
@@ -100,7 +100,7 @@ export function DashboardScreen() {
                 </Card>
               </Section>
               <Section index={2}>
-                <View style={[styles.columns, !isTablet && styles.stack]}>
+                <View style={[styles.columns, !twoColumns && styles.stack]}>
                   <Card style={styles.half}>
                     <SectionHeader
                       title="Assignments"

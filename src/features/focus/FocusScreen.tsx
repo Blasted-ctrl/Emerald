@@ -21,10 +21,10 @@ import { elapsedMs, type FocusMode } from './timer';
 
 export function FocusScreen() {
   const active = useFocusStore((s) => s.active);
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   return (
     <Screen title="Focus" subtitle="Timed blocks are logged as study sessions when they finish">
-      <View style={[styles.columns, !isTablet && styles.stack]}>
+      <View style={[styles.columns, !twoColumns && styles.stack]}>
         <View style={styles.main}>{active ? <RunningPanel /> : <SetupPanel />}</View>
         <View style={styles.side}>
           <SessionHistory />

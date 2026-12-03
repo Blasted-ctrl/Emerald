@@ -26,7 +26,8 @@ export async function startConversation(courseId: ID | null): Promise<ID> {
 
 export function TutorScreen() {
   const { colors } = useTheme();
-  const { isTablet } = useLayout();
+  // Conversations beside the chat only when there is room for both.
+  const isTablet = useLayout().contentWidth >= 720;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ c?: string }>();

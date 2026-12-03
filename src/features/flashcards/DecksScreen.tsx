@@ -39,7 +39,7 @@ function courseOptions(decks: Deck[]): ChipOption<string>[] {
 
 export function DecksScreen() {
   const router = useRouter();
-  const { isWide, isTablet } = useLayout();
+  const { contentWidth } = useLayout();
   // Due counts depend on the clock: refresh every minute while open.
   const minute = useNow(60_000);
   const { data, loading, error, reload } = useQuery(() => flashcardsRepo.listDecks(db(), {}, Date.now()), ['flashcards', 'courses'], [minute]);
@@ -51,7 +51,7 @@ export function DecksScreen() {
   const shown = decks.filter((d) => active === ALL || (active === NONE ? !d.courseId : d.courseId === active));
   const ready = decks.reduce((sum, d) => sum + d.due + d.newToday, 0);
   const cards = decks.reduce((sum, d) => sum + d.total, 0);
-  const columns = isWide ? 3 : isTablet ? 2 : 1;
+  const columns = contentWidth >= 1000 ? 3 : contentWidth >= 600 ? 2 : 1;
 
   return (
     <Screen

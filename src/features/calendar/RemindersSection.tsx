@@ -30,20 +30,16 @@ export function RemindersSection() {
           ? 'Reminders are local notifications on the tablet; the browser preview does not send them.'
           : 'Local notifications on this device. The next two weeks are planned each time Emerald opens or something changes.'}
       </Text>
-      <View style={styles.row}>
-        <Text variant="body" style={{ flex: 1 }}>
-          Assignment deadlines
-        </Text>
-        <View style={styles.control}>
+      <View style={styles.stacked}>
+        <Text variant="body">Assignment deadlines</Text>
+        <View>
           <SegmentedControl<Lead> accessibilityLabel="Remind before assignment deadlines" value={toLead(prefs.deadlineLead)} onChange={(v) => save({ deadlineLead: fromLead(v) })} options={LEAD_OPTIONS} />
         </View>
       </View>
       <Divider />
-      <View style={styles.row}>
-        <Text variant="body" style={{ flex: 1 }}>
-          Exams
-        </Text>
-        <View style={styles.control}>
+      <View style={styles.stacked}>
+        <Text variant="body">Exams</Text>
+        <View>
           <SegmentedControl<Lead> accessibilityLabel="Remind before exams" value={toLead(prefs.examLead)} onChange={(v) => save({ examLead: fromLead(v) })} options={LEAD_OPTIONS} />
         </View>
       </View>
@@ -73,5 +69,5 @@ export function RemindersSection() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 56, paddingVertical: space[2], flexWrap: 'wrap' },
-  control: { width: 300 },
+  stacked: { gap: space[2], paddingVertical: space[3] },
 });

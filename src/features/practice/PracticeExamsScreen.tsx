@@ -15,9 +15,9 @@ import { WeakTopicsPanel } from './WeakTopicsPanel';
 
 export function PracticeExamsScreen() {
   const router = useRouter();
-  const { isTablet, isWide } = useLayout();
+  const { twoColumns, contentWidth } = useLayout();
   const { data, loading, error, reload } = useQuery(() => practiceRepo.list(db()), ['practice', 'courses']);
-  const columns = isWide ? 2 : 1;
+  const columns = contentWidth >= 1000 ? 2 : 1;
 
   const actions = (
     <>
@@ -32,7 +32,7 @@ export function PracticeExamsScreen() {
       subtitle={data ? `${data.length} exam${data.length === 1 ? '' : 's'}` : undefined}
       actions={actions}
     >
-      <View style={[styles.columns, !isTablet && styles.stack]}>
+      <View style={[styles.columns, !twoColumns && styles.stack]}>
         <View style={[styles.main, { gap: space[6] }]}>
           <OpenAttempts />
           {loading ? null : error ? (

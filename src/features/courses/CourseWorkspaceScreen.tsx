@@ -174,7 +174,7 @@ export function CourseWorkspaceScreen() {
 type WorkspaceData = NonNullable<Awaited<ReturnType<typeof loadWorkspace>>>;
 
 function OverviewTab({ data, onShowTasks }: { data: WorkspaceData; onShowTasks: () => void }) {
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   const router = useRouter();
   const now = useNow(60_000);
   const upcomingExams = data.exams.filter((e) => e.startsAt >= now);
@@ -182,7 +182,7 @@ function OverviewTab({ data, onShowTasks }: { data: WorkspaceData; onShowTasks: 
   const open = data.assignments.filter((a) => a.status !== 'done');
 
   return (
-    <View style={[styles.columns, !isTablet && styles.stack]}>
+    <View style={[styles.columns, !twoColumns && styles.stack]}>
       <View style={[styles.mainCol, { gap: space[6] }]}>
         <Card>
           <SectionHeader
@@ -365,12 +365,12 @@ function TopicsEditor({ courseId, topics }: { courseId: string; topics: Topic[] 
 
 function TasksTab({ data }: { data: WorkspaceData }) {
   const router = useRouter();
-  const { isTablet } = useLayout();
+  const { twoColumns } = useLayout();
   const now = useNow(60_000);
   const open = data.assignments.filter((a) => a.status !== 'done');
   const done = data.assignments.filter((a) => a.status === 'done');
   return (
-    <View style={[styles.columns, !isTablet && styles.stack]}>
+    <View style={[styles.columns, !twoColumns && styles.stack]}>
       <Card style={styles.mainCol}>
         <SectionHeader
           title="Assignments"
