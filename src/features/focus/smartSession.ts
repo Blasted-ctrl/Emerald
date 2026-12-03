@@ -1,5 +1,6 @@
 import { EXAM_SOON_DAYS, pickConcept, sentence, type NextStepInput, type StepKind } from '@/features/dashboard/nextStep';
 import { nextChallenge } from '@/features/knowledge/model';
+import type { LessonStep } from '@/features/lessons/sessionSteps';
 
 /**
  * Smart sessions: a short, fixed-length plan built from what is due, so a
@@ -11,6 +12,8 @@ import { nextChallenge } from '@/features/knowledge/model';
  *   due flashcards (about 30 s a card, 3 to 20 min)
  *   covered notes due (1 min each, 2 to 10 min)
  *   the weakest concept's next challenge (10 min, at least 8)
+ *   an unfinished lesson: its prediction, worked-example and conceptual
+ *     question blocks (2 min a block, 5 to 15 min, at least 4)
  *   practice for an exam within two weeks (20 min, at least 10)
  * Sessions of 15 minutes or more keep 2 minutes at the end to note what to
  * revisit. Leftover time goes to the longest block, so the plan always adds up.
@@ -18,7 +21,10 @@ import { nextChallenge } from '@/features/knowledge/model';
 export const SESSION_LENGTHS = [5, 15, 30, 60] as const;
 export type SessionLength = (typeof SESSION_LENGTHS)[number];
 
-export type BlockKind = StepKind | 'reflect' | 'free';
+export type BlockKind = StepKind | 'lesson' | 'reflect' | 'free';
+
+/** Due work plus the lessons that could fill a block. */
+export type SessionInput = NextStepInput & { lessons?: readonly LessonStep[] };
 
 export type SessionBlock = {
   key: string;
@@ -39,7 +45,7 @@ const REFLECT_MINUTES = 2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function candidates(input: NextStepInput): Candidate[] {
+function candidates(input: SessionInput): Candidate[] {
   const out: Candidate[] = [];
   for (const m of input.dueMistakes.slice(0, 2)) {
     out.push({
@@ -92,6 +98,18 @@ function candidates(input: NextStepInput): Candidate[] {
       params: { concept: c.type === 'prerequisite' ? c.conceptId : concept.id, view: 'list' },
     });
   }
+  const lesson = input.lessons?.[0];
+  if (lesson) {
+    out.push({
+      key: `lesson-${lesson.id}`,
+      kind: 'lesson',
+      title: `${lesson.started ? 'Continue' : 'Start'} the lesson: ${lesson.title}`,
+      detail: lessonDetail(lesson.remaining),
+      ideal: clamp(lesson.remaining.length * 2, 5, 15),
+      min: 4,
+      pathname: `/lessons/${lesson.id}`,
+    });
+  }
   const exam = input.exams
     .filter((e) => e.startsAt > input.now && e.startsAt - input.now <= EXAM_SOON_DAYS * DAY)
     .sort((a, b) => a.startsAt - b.startsAt)[0];
@@ -109,8 +127,22 @@ function candidates(input: NextStepInput): Candidate[] {
   return out;
 }
 
+/** What the lesson block asks for: its predictions, worked examples and conceptual questions. */
+export function lessonDetail(remaining: readonly string[]): string {
+  const n = (t: string) => remaining.filter((r) => r === t).length;
+  const parts = [
+    n('prediction') ? (n('prediction') === 1 ? 'a prediction' : `${n('prediction')} predictions`) : null,
+    n('worked_example') ? (n('worked_example') === 1 ? 'a worked example' : `${n('worked_example')} worked examples`) : null,
+    n('check') ? (n('check') === 1 ? 'a conceptual question' : `${n('check')} conceptual questions`) : null,
+  ].filter((p): p is string => !!p);
+  const left = `${remaining.length} block${remaining.length === 1 ? '' : 's'} left`;
+  if (!parts.length) return `${left}.`;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `${left}, including ${list}. Commit to each answer before you reveal.`;
+}
+
 /** `skip` holds block keys the student removed; the plan refills from the next candidates. */
-export function planSession(minutes: number, input: NextStepInput, skip: ReadonlySet<string> = new Set()): SessionPlan {
+export function planSession(minutes: number, input: SessionInput, skip: ReadonlySet<string> = new Set()): SessionPlan {
   const total = Math.max(1, Math.round(minutes));
   const reflect = total >= 15 ? REFLECT_MINUTES : 0;
   let left = total - reflect;

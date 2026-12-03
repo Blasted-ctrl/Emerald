@@ -26,6 +26,7 @@ const FEATURE_LABELS: Record<string, string> = {
   live: 'Live assistance',
   embeddings: 'Semantic search',
   transcription: 'Handwriting reading',
+  lesson: 'Lesson drafts',
 };
 
 const fmt = new Intl.NumberFormat();

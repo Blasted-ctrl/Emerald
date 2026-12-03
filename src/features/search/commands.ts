@@ -1,4 +1,5 @@
 import {
+  BookOpenCheck,
   BookPlus,
   CalendarPlus,
   ClipboardList,
@@ -46,6 +47,8 @@ const ACTIONS: Command[] = [
   { id: 'open-studio', label: 'Open the Studio', keywords: 'study guide formula sheet glossary faq mind map comparison audio lesson podcast translator build project reverse engineering what if concept dna', icon: Library, href: '/tutor/studio' },
   { id: 'import-syllabus', label: 'Import a syllabus', keywords: 'course outline schedule exams deadlines topics', icon: ClipboardList, href: '/syllabus-import' },
   { id: 'drills', label: 'Practise with drills', keywords: 'strategy method notation units graphs estimation literacy', icon: Dumbbell, href: '/drills' },
+  { id: 'lessons', label: 'Open lessons', keywords: 'interactive lesson worked example prediction check recall reflection continue resume', icon: BookOpenCheck, href: '/lessons' },
+  { id: 'new-lesson', label: 'New lesson', keywords: 'create write interactive lesson blocks', icon: BookOpenCheck, href: '/lessons/edit' },
   { id: 'blueprints', label: 'Exam blueprints', keywords: 'assessment types explain derive spot error predict template', icon: LayoutList, href: '/blueprints' },
   {
     id: 'toggle-theme',

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ClipboardCheck, Dumbbell, LayoutList, Plus, Sparkles } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardCheck, Dumbbell, LayoutList, Plus, Sparkles } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
@@ -21,6 +21,7 @@ export function PracticeExamsScreen() {
 
   const actions = (
     <>
+      <Button label="Lessons" icon={BookOpenCheck} variant="ghost" onPress={() => router.push('/lessons')} />
       <Button label="Drills" icon={Dumbbell} variant="ghost" onPress={() => router.push('/drills')} />
       <Button label="Blueprints" icon={LayoutList} variant="ghost" onPress={() => router.push('/blueprints')} />
       <Button label="Generate with AI" icon={Sparkles} onPress={() => router.push('/exams/generate')} />

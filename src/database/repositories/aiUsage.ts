@@ -16,7 +16,8 @@ export type AiFeature =
   | 'ask'
   | 'live'
   | 'embeddings'
-  | 'transcription';
+  | 'transcription'
+  | 'lesson';
 
 export type UsageTotals = { requests: number; inputTokens: number; outputTokens: number };
 
