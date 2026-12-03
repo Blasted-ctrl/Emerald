@@ -38,6 +38,12 @@ const REQUIRED_TABLES = [
   'tags',
   'notebook_tags',
   'document_tags',
+  'concepts',
+  'concept_edges',
+  'learning_evidence',
+  'mistakes',
+  'mistake_concepts',
+  'mastery_cache',
 ];
 
 describe('migrations', () => {

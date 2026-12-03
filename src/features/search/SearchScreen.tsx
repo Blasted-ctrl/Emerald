@@ -7,6 +7,7 @@ import {
   Layers,
   ListTodo,
   MessageSquare,
+  Network,
   NotebookPen,
   Search,
   X,
@@ -37,9 +38,10 @@ const KIND_META: Record<SearchKind, { label: string; icon: LucideIcon }> = {
   document: { label: 'Documents', icon: FileText },
   flashcard: { label: 'Flashcards', icon: Layers },
   conversation: { label: 'Tutor conversations', icon: MessageSquare },
+  concept: { label: 'Concepts', icon: Network },
 };
 
-const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'folder', 'notebook', 'document', 'flashcard', 'conversation'];
+const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'folder', 'notebook', 'document', 'flashcard', 'conversation', 'concept'];
 
 export function SearchScreen() {
   const { colors } = useTheme();
@@ -96,6 +98,9 @@ export function SearchScreen() {
           break;
         case 'conversation':
           router.navigate({ pathname: '/tutor', params: { c: r.id } });
+          break;
+        case 'concept':
+          router.navigate({ pathname: '/knowledge', params: { concept: r.id } });
           break;
       }
     });
@@ -163,7 +168,7 @@ export function SearchScreen() {
         {actions}
         {query.trim().length < 2 ? (
           <Text variant="small" tone="muted" style={styles.hint}>
-            Type at least two characters. Searches course names and codes, professors, assignments, exams, notebook and document titles, flashcards and tutor conversations.
+            Type at least two characters. Searches course names and codes, professors, assignments, exams, notebook and document titles, flashcards, tutor conversations and concepts.
           </Text>
         ) : !searching && grouped.length === 0 ? (
           commands.length ? null : (

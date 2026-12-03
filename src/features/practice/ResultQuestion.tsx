@@ -1,4 +1,5 @@
-import { Check, SlidersHorizontal, X } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { Check, NotebookPen, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -24,6 +25,7 @@ export function answerStatus(q: Question, a: AttemptAnswer | undefined): { label
 }
 
 export function ResultQuestion({ attemptId, question: q, index, answer: a }: { attemptId: string; question: Question; index: number; answer: AttemptAnswer | undefined }) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const status = answerStatus(q, a);
   const answered = !!a && hasResponse(q.key, a.response);
@@ -64,7 +66,7 @@ export function ResultQuestion({ attemptId, question: q, index, answer: a }: { a
       {editing ? (
         <OverrideEditor attemptId={attemptId} question={q} answer={a} onDone={() => setEditing(false)} />
       ) : (
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           <Button
             label={a?.points == null && answered ? 'Grade manually' : 'Adjust grade'}
             icon={SlidersHorizontal}
@@ -72,6 +74,15 @@ export function ResultQuestion({ attemptId, question: q, index, answer: a }: { a
             variant="ghost"
             onPress={() => setEditing(true)}
           />
+          {a && a.points != null && !a.isCorrect ? (
+            <Button
+              label="Log mistake"
+              icon={NotebookPen}
+              size="sm"
+              variant="ghost"
+              onPress={() => router.push({ pathname: '/mistake-form', params: { attemptId, questionId: q.id } })}
+            />
+          ) : null}
         </View>
       )}
     </Card>

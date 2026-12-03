@@ -15,6 +15,7 @@ import type { ID } from '@/types/models';
 import { createId } from '@/utils/id';
 
 import type { SqlDatabase, SqlValue } from '../types';
+import { recordExamEvidence } from './learningEvidence';
 
 /**
  * Practice exams, their questions, attempts and answers.
@@ -585,6 +586,7 @@ export const practiceRepo = {
       }
       await db.runAsync('UPDATE exam_attempts SET submitted_at = ?, duration_seconds = ? WHERE id = ?', [now, duration, attemptId]);
       await recompute(db, attemptId);
+      await recordExamEvidence(db, attemptId);
     });
     const row = await db.getFirstAsync<{ score: number; max_score: number }>('SELECT score, max_score FROM exam_attempts WHERE id = ?', [attemptId]);
     return { score: row?.score ?? 0, maxScore: row?.max_score ?? 0, pending };
@@ -604,6 +606,7 @@ export const practiceRepo = {
         await upsertGrade(db, attemptId, { ...g, points: g.points == null ? null : clampPoints(g.points, m) }, now);
       }
       await recompute(db, attemptId);
+      await recordExamEvidence(db, attemptId);
     });
   },
 
