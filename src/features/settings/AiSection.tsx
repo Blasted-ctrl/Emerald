@@ -22,6 +22,10 @@ const FEATURE_LABELS: Record<string, string> = {
   studio: 'Studio',
   audio_question: 'Audio questions',
   syllabus: 'Syllabus import',
+  ask: 'Ask Emerald',
+  live: 'Live assistance',
+  embeddings: 'Semantic search',
+  transcription: 'Handwriting reading',
 };
 
 const fmt = new Intl.NumberFormat();

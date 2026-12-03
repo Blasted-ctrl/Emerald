@@ -22,7 +22,7 @@ import { PAGE_WIDTH } from '../ink/types';
 
 type PanelTab = 'pages' | 'bookmarks' | 'search';
 
-export function DocumentViewer({ documentId, embedded }: { documentId: string; embedded?: boolean }) {
+export function DocumentViewer({ documentId, embedded, initialPage }: { documentId: string; embedded?: boolean; /** Opens at this page (0-based) instead of where reading stopped, e.g. from a citation. */ initialPage?: number }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { isTablet } = useLayout();
@@ -138,7 +138,7 @@ export function DocumentViewer({ documentId, embedded }: { documentId: string; e
             ref={surface}
             pages={specs}
             readOnly={!annotating}
-            initialPage={Math.min(doc.lastPage, Math.max(0, doc.pageCount - 1))}
+            initialPage={Math.min(initialPage ?? doc.lastPage, Math.max(0, doc.pageCount - 1))}
             loadBackground={loadBackground}
             onStateChange={setState}
           />

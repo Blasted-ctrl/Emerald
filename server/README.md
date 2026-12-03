@@ -109,6 +109,12 @@ manual model override.
 | OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL_STANDARD` / `_FAST` / `_BEST` (all `openrouter/auto`) | `OPENROUTER_MODELS`, `OPENROUTER_BASE_URL`, `OPENROUTER_VISION` (true), `OPENROUTER_MAX_CONTEXT` (128000) |
 | Ollama (local) | none; set `OLLAMA_BASE_URL` (e.g. `http://127.0.0.1:11434`) | `OLLAMA_MODEL` (`llama3.2`) for all tiers, or `OLLAMA_MODEL_STANDARD` / `_FAST` / `_BEST` | `OLLAMA_MODELS`, `OLLAMA_VISION` (false), `OLLAMA_CONTEXT` (8192) |
 
+**Embeddings** (for the app's optional semantic search, `POST /v1/embed`):
+`OPENAI_EMBEDDING_MODEL` (default `text-embedding-3-small`),
+`GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`) and
+`OLLAMA_EMBEDDING_MODEL` (no default: Ollama makes embeddings only when it is
+set). Anthropic and OpenRouter do not offer embeddings here.
+
 **Routing and budget**
 
 | Variable | Default | Purpose |
@@ -276,6 +282,37 @@ follow the strict structured-output rules (every property listed in
 ```
 
 `note` is added, as in the `start` event, when something differed from your choice.
+
+### `POST /v1/embed`
+
+Vectors for the app's optional semantic search over indexed notes and PDFs.
+Same token, privacy rule and daily budget as the other endpoints.
+
+```json
+{
+  "texts": ["The Laplace transform turns derivatives into multiplication by s."],
+  "route": { "provider": "auto", "privacy": "any" }
+}
+```
+
+At most 96 texts per request, 8,000 characters each and 400,000 in total.
+`route.provider` pins the provider whose vectors the app already stores, so
+new vectors stay comparable. With `"privacy": "local-only"` only a local
+embedding model (`OLLAMA_EMBEDDING_MODEL`) is used; there is never a cloud
+fallback (`local_only_unavailable`). When no configured provider offers
+embeddings the answer is `422 no_capable_provider`. Returns:
+
+```json
+{
+  "vectors": [[0.0123, -0.0456, "..."]],
+  "dims": 1536,
+  "provider": "openai",
+  "model": "text-embedding-3-small",
+  "usage": { "inputTokens": 14, "outputTokens": 0 }
+}
+```
+
+`/health` lists `capabilities.embeddings` for each provider.
 
 ## Tests
 

@@ -18,7 +18,7 @@ export const PROVIDER_IDS = /** @type {const} */ (['openai', 'anthropic', 'gemin
  * Settings for the providers other than OpenAI (whose settings stay in the
  * top-level config for compatibility).
  * @typedef {{
- *   openai?: { extra?: string[], maxContext?: number },
+ *   openai?: { extra?: string[], maxContext?: number, embeddingModel?: string },
  *   anthropic?: import('./anthropic.js').AnthropicSettings,
  *   gemini?: import('./gemini.js').GeminiSettings,
  *   openrouter?: import('./openrouter.js').OpenRouterSettings,
@@ -35,7 +35,7 @@ export const PROVIDER_IDS = /** @type {const} */ (['openai', 'anthropic', 'gemin
 export function readProviderSettings(env) {
   const o = openai.readSettings(env);
   return {
-    openai: { extra: o.extra, maxContext: o.maxContext },
+    openai: { extra: o.extra, maxContext: o.maxContext, embeddingModel: o.embeddingModel },
     anthropic: anthropic.readSettings(env),
     gemini: gemini.readSettings(env),
     openrouter: openrouter.readSettings(env),

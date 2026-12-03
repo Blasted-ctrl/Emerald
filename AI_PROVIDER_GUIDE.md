@@ -78,6 +78,15 @@ vision model if you want handwriting and page images read), and set
 read images, also set `OLLAMA_VISION=true`. A larger `OLLAMA_CONTEXT` fits
 more material but needs more memory.
 
+**Embeddings.** Semantic search in the app is optional and off by default;
+keyword search works offline without it. When the student turns it on, indexed
+text is sent to `POST /v1/embed`. OpenAI (`OPENAI_EMBEDDING_MODEL`, default
+`text-embedding-3-small`), Gemini (`GEMINI_EMBEDDING_MODEL`, default
+`gemini-embedding-001`) and Ollama (`OLLAMA_EMBEDDING_MODEL`, off unless set)
+can make them; Anthropic and OpenRouter cannot. Vectors from different models
+are never compared: the app pins the provider that made its stored vectors
+and falls back to keyword search when the model differs.
+
 ## How a provider is chosen
 
 Every request carries a task kind (`tutor`, `grading`, `generation` or

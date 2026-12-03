@@ -39,6 +39,7 @@ describe('GET /health', () => {
             streaming: true,
             reasoningControl: true,
             cost: 'paid',
+            embeddings: true,
           },
         },
       ],

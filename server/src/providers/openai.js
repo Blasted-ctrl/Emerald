@@ -3,6 +3,7 @@
 
 import {
   ProviderError,
+  checkVectors,
   firstString,
   httpError,
   modelList,
@@ -21,7 +22,7 @@ import {
  * @typedef {import('./shared.js').Usage} Usage
  * @typedef {import('./shared.js').StreamEvent} StreamEvent
  * @typedef {import('./shared.js').Provider} Provider
- * @typedef {{ apiKey: string, baseUrl: string, tiers: { standard: string, fast: string, best: string }, extra?: string[], maxContext?: number }} OpenAISettings
+ * @typedef {{ apiKey: string, baseUrl: string, tiers: { standard: string, fast: string, best: string }, extra?: string[], maxContext?: number, embeddingModel?: string }} OpenAISettings
  */
 
 export const ID = 'openai';
@@ -32,6 +33,8 @@ export const DEFAULT_MODELS = Object.freeze({
   fast: 'gpt-6-luna',
   best: 'gpt-6.2-astra',
 });
+/** Embedding model for source search; OPENAI_EMBEDDING_MODEL overrides it. */
+export const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small';
 
 /**
  * @param {Record<string, string | undefined>} env
@@ -47,6 +50,7 @@ export function readSettings(env) {
     tiers,
     extra,
     maxContext: positiveInt(read('OPENAI_MAX_CONTEXT'), 400_000),
+    embeddingModel: read('OPENAI_EMBEDDING_MODEL') || DEFAULT_EMBEDDING_MODEL,
   };
 }
 
@@ -204,6 +208,7 @@ export function postResponses({ baseUrl, apiKey, body, signal, fetchImpl = fetch
 export function createOpenAIProvider(settings, deps = {}) {
   const fetchImpl = deps.fetch ?? globalThis.fetch;
   const baseUrl = trimBase(settings.baseUrl || DEFAULT_BASE_URL);
+  const embeddingModel = settings.embeddingModel || DEFAULT_EMBEDDING_MODEL;
   return {
     id: ID,
     label: LABEL,
@@ -218,7 +223,9 @@ export function createOpenAIProvider(settings, deps = {}) {
       streaming: true,
       reasoningControl: true,
       cost: 'paid',
+      embeddings: true,
     },
+    embeddingModel,
 
     async streamText(req, signal, options = {}) {
       const body = buildResponsesBody({ ...req, stream: true });
@@ -244,6 +251,23 @@ export function createOpenAIProvider(settings, deps = {}) {
       const { text, refusal } = extractOutputText(json);
       if (!text && refusal) throw new ProviderError(`The model refused to answer: ${refusal}`);
       return { text, usage, model: typeof json?.model === 'string' ? json.model : null };
+    },
+
+    async embed(texts, signal) {
+      const res = await postJson({
+        url: `${baseUrl}/embeddings`,
+        headers: { Authorization: `Bearer ${settings.apiKey}` },
+        body: { model: embeddingModel, input: texts, encoding_format: 'float' },
+        signal,
+        fetchImpl,
+        stream: false,
+      });
+      if (!res.ok) throw await httpError(res, LABEL);
+      const json = await readJson(res, LABEL);
+      const data = Array.isArray(json?.data) ? [...json.data].sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0)) : null;
+      const vectors = checkVectors(data?.map((d) => d?.embedding), texts.length, LABEL);
+      const tokens = json?.usage?.prompt_tokens;
+      return { vectors, usage: { inputTokens: typeof tokens === 'number' ? tokens : null, outputTokens: 0 } };
     },
   };
 }

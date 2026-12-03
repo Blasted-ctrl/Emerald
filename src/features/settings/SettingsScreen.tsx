@@ -18,6 +18,7 @@ import { useInkSettings, type PenButtonAction } from '@/stores/inkSettingsStore'
 import { useTheme } from '@/theme/ThemeProvider';
 import { BackupSection } from '@/features/backup/BackupSection';
 import { RemindersSection } from '@/features/calendar/RemindersSection';
+import { SourcesSection } from '@/features/sources/SourcesSection';
 
 import { AiSection } from './AiSection';
 import { SemestersSection } from './SemestersSection';
@@ -44,6 +45,7 @@ export function SettingsScreen() {
           <AppearanceSection />
           <GoalsSection />
           <AiSection />
+          <SourcesSection />
         </View>
         <View style={[styles.col, { gap: space[6] }]}>
           <InkSection />

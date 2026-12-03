@@ -28,6 +28,7 @@
  *   streaming: boolean,
  *   reasoningControl: boolean,
  *   cost: 'paid' | 'free',
+ *   embeddings?: boolean,
  * }} Capabilities
  *
  * @typedef {{ onActivity?: () => void }} StreamOptions
@@ -41,6 +42,8 @@
  *   capabilities: Capabilities,
  *   streamText: (req: ProviderRequest, signal: AbortSignal, options?: StreamOptions) => Promise<AsyncIterable<StreamEvent>>,
  *   json: (req: ProviderRequest, signal: AbortSignal) => Promise<{ text: string, usage: Usage, model: string | null }>,
+ *   embeddingModel?: string | null,
+ *   embed?: (texts: string[], signal: AbortSignal) => Promise<{ vectors: number[][], usage: Usage }>,
  * }} Provider
  */
 
@@ -338,4 +341,26 @@ export function modelList(tiers, extra = []) {
 /** @param {string} url */
 export function trimBase(url) {
   return url.replace(/\/+$/, '');
+}
+
+/**
+ * Checks an embedding response: one finite numeric vector per input text,
+ * all of the same length.
+ * @param {unknown} vectors
+ * @param {number} count number of input texts
+ * @param {string} label provider name for the error message
+ * @returns {number[][]}
+ */
+export function checkVectors(vectors, count, label) {
+  if (!Array.isArray(vectors) || vectors.length !== count) {
+    throw new ProviderError(`${label} returned ${Array.isArray(vectors) ? vectors.length : 'no'} embeddings for ${count} texts`);
+  }
+  const dims = Array.isArray(vectors[0]) ? vectors[0].length : 0;
+  if (dims === 0) throw new ProviderError(`${label} returned an empty embedding`);
+  for (const v of vectors) {
+    if (!Array.isArray(v) || v.length !== dims || !v.every((x) => typeof x === 'number' && Number.isFinite(x))) {
+      throw new ProviderError(`${label} returned a malformed embedding`);
+    }
+  }
+  return /** @type {number[][]} */ (vectors);
 }

@@ -17,13 +17,16 @@ import { Button, OverlayHost, Text } from '@/components/ui';
 import { db, openDatabase } from '@/database/client';
 import { installPreviewSeed } from '@/dev/previewSeed';
 import { studioRepo } from '@/database/repositories/studio';
+import { suggestionsRepo } from '@/database/repositories/suggestions';
 import { tutorRepo } from '@/database/repositories/tutor';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { ProgressSync } from '@/features/progress/ProgressSync';
 import { KeyboardShortcuts } from '@/features/search/KeyboardShortcuts';
+import { useSourcePrefs } from '@/features/sources/prefs';
 import { useAiConnection } from '@/services/ai/connection';
 import { recoverInterruptedRestoreAtStartup } from '@/services/backup';
+import { startBackgroundJobs } from '@/services/jobs/background';
 import { configureNotifications } from '@/services/notifications';
 import { useReminderPrefs } from '@/services/reminders';
 import { loadSkia } from '@/services/skiaLoader';
@@ -52,9 +55,13 @@ async function bootApp(): Promise<BootState> {
     await useReminderPrefs.getState().load();
     await tutorRepo.recoverInterrupted(db());
     await studioRepo.recoverInterrupted(db());
+    await suggestionsRepo.recoverInterrupted(db());
+    await useSourcePrefs.getState().load();
     await useFocusStore.getState().restore();
     await useSessionPlanStore.getState().restore();
     configureNotifications().catch(() => undefined);
+    // Indexing and opt-in AI work run in the background queue; never block the start.
+    startBackgroundJobs().catch(() => undefined);
     return { status: 'ready' };
   } catch (e) {
     return { status: 'error', message: e instanceof Error ? e.message : String(e) };
@@ -152,6 +159,7 @@ function AppStack() {
         <Stack.Screen name="blueprint-form" options={modal} />
         <Stack.Screen name="search" options={modal} />
         <Stack.Screen name="more" options={modal} />
+        <Stack.Screen name="ask" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.background } }} />
         <Stack.Screen name="notebook/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
         <Stack.Screen name="document/[id]" options={{ animation: 'slide_from_right', contentStyle: { backgroundColor: colors.chrome } }} />
         <Stack.Screen name="card-drafts" options={{ animation: 'slide_from_bottom', contentStyle: { backgroundColor: colors.background } }} />

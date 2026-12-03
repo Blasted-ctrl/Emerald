@@ -9,6 +9,7 @@ import {
   PanelRight,
   Plus,
   Settings2,
+  Sparkles,
   Trash,
 } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -22,7 +23,13 @@ import {
   type NotebookSummary,
 } from '@/database/repositories/notebooks';
 import { recallRepo } from '@/database/repositories/recall';
+import { suggestionsRepo, type Suggestion } from '@/database/repositories/suggestions';
+import { AskPanel, type CapturedSelection } from '@/features/ask/AskPanel';
+import { anchorFromBounds, markersForPage } from '@/features/ask/layer';
+import { SuggestionLayer } from '@/features/ask/SuggestionLayer';
+import { useLiveAssist } from '@/features/ask/useLiveAssist';
 import { exportNotebookPdf } from '@/features/export/pdfExport';
+import type { SourceRef } from '@/features/sources/citations';
 import { useLayout } from '@/hooks/useLayout';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
@@ -77,6 +84,9 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   const [practising, setPractising] = useState(!!startInRecall);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [active, setActive] = useState<string | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askSelection, setAskSelection] = useState<CapturedSelection | null>(null);
+  const [activeSuggestion, setActiveSuggestion] = useState<string | null>(null);
   // Due state only matters while practising; tick once a minute then.
   const now = useNow(60_000, practising);
 
@@ -107,10 +117,23 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     return m;
   }, [covers]);
 
+  const suggestionsQ = useQuery(
+    () => suggestionsRepo.forNotebook(db(), notebookId),
+    ['suggestions'],
+    [notebookId],
+  );
+  const suggestions = useMemo(() => suggestionsQ.data ?? [], [suggestionsQ.data]);
+  // Suggestions sit in their own layer over the ink and never change it.
+  const markersFor = useCallback(
+    (page: NotebookPage) => markersForPage(suggestions, page.id, page, activeSuggestion),
+    [suggestions, activeSuggestion],
+  );
+
   const onPageTap = useCallback(
     (index: number, x: number, y: number) => {
       const page = pagesQ.data?.[index];
       if (!page) return;
+      // Page taps only arrive in recall practice, where suggestions are hidden.
       const hit = coverAt(coversByPage.get(page.id) ?? [], x, y);
       if (!hit) return;
       setRevealed((r) => new Set(r).add(hit.id));
@@ -121,13 +144,27 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
   const overlay = useCallback(
     (i: number) => {
       const page = pagesQ.data?.[i];
-      const list = page ? coversByPage.get(page.id) : undefined;
-      return list?.length ? (
-        <RecallLayer covers={list} practising={practising} revealed={revealed} now={now} />
-      ) : null;
+      if (!page) return null;
+      const list = coversByPage.get(page.id);
+      const markers = markersFor(page);
+      if (!list?.length && !markers.length) return null;
+      return (
+        <>
+          {list?.length ? <RecallLayer covers={list} practising={practising} revealed={revealed} now={now} /> : null}
+          {markers.length && !practising ? <SuggestionLayer markers={markers} /> : null}
+        </>
+      );
     },
-    [pagesQ.data, coversByPage, practising, revealed, now],
+    [pagesQ.data, coversByPage, practising, revealed, now, markersFor],
   );
+
+  const live = useLiveAssist({
+    notebookId,
+    pages: pagesQ.data,
+    currentPage: state.currentPage,
+    inkVersion: state.inkVersion,
+    paused: practising,
+  });
 
   const specs = useMemo<SurfacePageSpec[]>(
     () =>
@@ -186,6 +223,33 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
     } catch (e) {
       showError(e);
     }
+  };
+
+  const openAsk = (selection: CapturedSelection | null) => {
+    setAskSelection(selection);
+    setAskOpen(true);
+    if (!isTablet) setPanelOpen(false);
+  };
+
+  const askAboutSelection = () => {
+    const sel = surface.current?.selectionBounds();
+    const page = sel ? pages[sel.pageIndex] : undefined;
+    if (!sel || !page) return;
+    openAsk({ pageIndex: sel.pageIndex, pageId: page.id, anchor: anchorFromBounds(sel.bbox, page) });
+  };
+
+  const activateSuggestion = (s: Suggestion) => {
+    setActiveSuggestion(s.id);
+    const index = s.pageId ? pages.findIndex((p) => p.id === s.pageId) : -1;
+    if (index >= 0) surface.current?.scrollToPage(index);
+  };
+
+  /** A citation of this notebook scrolls to the page instead of opening it again. */
+  const openRef = (ref: SourceRef) => {
+    if (ref.kind !== 'notebook' || ref.refId !== notebookId) return false;
+    surface.current?.scrollToPage(Math.min(pages.length - 1, Math.max(0, ref.pageIndex)));
+    if (!isTablet) setAskOpen(false);
+    return true;
   };
 
   const rate = async (id: string, grade: 1 | 2 | 3 | 4) => {
@@ -249,6 +313,13 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
               onPress={togglePractice}
             />
             <IconButton
+              icon={Sparkles}
+              label={askOpen ? 'Hide Ask Emerald' : 'Ask Emerald'}
+              selected={askOpen}
+              disabled={practising}
+              onPress={() => (askOpen ? setAskOpen(false) : openAsk(null))}
+            />
+            <IconButton
               icon={Plus}
               label="Add page after this one"
               onPress={addPage}
@@ -300,7 +371,18 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             onDeleteSelection={() => surface.current?.deleteSelection()}
             onRecolorSelection={(c) => surface.current?.recolorSelection(c)}
             onCoverSelection={coverSelection}
+            onAskSelection={askAboutSelection}
           />
+          {/* Quiet while writing: only say something when a check runs or cannot run. */}
+          {live.enabled && (live.status.state === 'checking' || live.status.state === 'limited' || live.status.state === 'blocked') ? (
+            <Text variant="caption" tone={live.status.state === 'blocked' ? 'warning' : 'muted'} style={styles.liveStatus} numberOfLines={2}>
+              {live.status.state === 'checking'
+                ? 'Live check: looking over what you just wrote'
+                : live.status.state === 'limited'
+                  ? 'Live check: hourly limit reached, paused for now'
+                  : `Live check paused: ${live.status.reason}`}
+            </Text>
+          ) : null}
         </View>
       )}
       <View style={styles.body}>
@@ -311,7 +393,7 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             initialPage={initialPage}
             readOnly={practising}
             onStateChange={setState}
-            overlay={covers.length ? overlay : undefined}
+            overlay={covers.length || suggestions.length ? overlay : undefined}
             onPageTap={onPageTap}
           />
           {activeCover ? (
@@ -330,6 +412,22 @@ export function NotebookEditor({ notebookId, embedded, startInRecall, initialPag
             surface={surface}
             overlay={!isTablet}
             onClose={() => setPanelOpen(false)}
+          />
+        ) : null}
+        {askOpen && !practising ? (
+          <AskPanel
+            // A new selection starts a fresh composer.
+            key={askSelection ? `${askSelection.pageId}:${askSelection.anchor.x}:${askSelection.anchor.y}` : 'none'}
+            notebookId={notebookId}
+            currentPage={state.currentPage}
+            currentPageId={current?.id ?? null}
+            selection={askSelection}
+            suggestions={suggestions}
+            activeId={activeSuggestion}
+            overlay={!isTablet}
+            onActivate={activateSuggestion}
+            onOpenRef={openRef}
+            onClose={() => setAskOpen(false)}
           />
         ) : null}
       </View>
@@ -495,6 +593,7 @@ function Thumb({
 
 const styles = StyleSheet.create({
   toolbarWrap: { paddingHorizontal: space[3], paddingVertical: space[2] },
+  liveStatus: { paddingTop: space[1], paddingHorizontal: space[1] },
   bannerWrap: { paddingTop: space[2] },
   body: { flex: 1, flexDirection: 'row' },
   stage: { flex: 1 },

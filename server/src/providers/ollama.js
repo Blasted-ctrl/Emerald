@@ -5,6 +5,7 @@
 
 import {
   ProviderError,
+  checkVectors,
   firstString,
   httpError,
   modelList,
@@ -31,6 +32,7 @@ import {
  *   extra?: string[],
  *   maxContext?: number,
  *   vision?: boolean,
+ *   embeddingModel?: string,
  * }} OllamaSettings
  */
 
@@ -54,6 +56,8 @@ export function readSettings(env) {
     extra,
     maxContext: positiveInt(read('OLLAMA_CONTEXT'), DEFAULT_CONTEXT),
     vision: truthy(read('OLLAMA_VISION')),
+    // Only when set: chat models make poor embeddings, and the model must be pulled first.
+    embeddingModel: read('OLLAMA_EMBEDDING_MODEL'),
   };
 }
 
@@ -159,7 +163,9 @@ export function createOllamaProvider(settings, deps = {}) {
       streaming: true,
       reasoningControl: false,
       cost: 'free',
+      embeddings: Boolean(settings.embeddingModel),
     },
+    embeddingModel: settings.embeddingModel || null,
 
     async streamText(req, signal, options = {}) {
       const res = await post(buildOllamaBody(req, { stream: true, numCtx }), signal, true);
@@ -177,6 +183,26 @@ export function createOllamaProvider(settings, deps = {}) {
       if (problem) throw new ProviderError(problem);
       const text = typeof json?.message?.content === 'string' ? json.message.content : '';
       return { text, usage: usageOf(json), model: typeof json?.model === 'string' ? json.model : null };
+    },
+
+    async embed(texts, signal) {
+      if (!settings.embeddingModel) throw new ProviderError('Set OLLAMA_EMBEDDING_MODEL to use Ollama for embeddings');
+      const res = await postJson({
+        url: `${baseUrl}/api/embed`,
+        headers: {},
+        body: { model: settings.embeddingModel, input: texts },
+        signal,
+        fetchImpl,
+        stream: false,
+      });
+      if (!res.ok) throw await httpError(res, LABEL);
+      const json = await readJson(res, LABEL);
+      if (json?.error) throw new ProviderError(firstString(json.error, json.error?.message) ?? 'Ollama reported an error.');
+      const tokens = json?.prompt_eval_count;
+      return {
+        vectors: checkVectors(json?.embeddings, texts.length, LABEL),
+        usage: { inputTokens: typeof tokens === 'number' ? tokens : null, outputTokens: 0 },
+      };
     },
   };
 }

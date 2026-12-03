@@ -22,6 +22,7 @@ import {
   RotateCcw,
   Rows3,
   Search,
+  Sparkles,
   SearchX,
   Star,
   Tag as TagIcon,
@@ -256,6 +257,7 @@ export function NotesLibraryScreen() {
   const folderMenu = (f: Folder): MenuEntry[] => [
     { key: 'open', label: 'Open', icon: FolderOpen, onPress: () => changeView({ type: 'folder', folderId: f.id }) },
     { key: 'sub', label: 'New subfolder', icon: FolderPlus, onPress: () => newFolder(f.id) },
+    { key: 'ask', label: 'Ask Emerald about this folder', icon: Sparkles, onPress: () => router.push({ pathname: '/ask', params: { folderId: f.id } }) },
     {
       key: 'edit',
       label: 'Rename and colour',

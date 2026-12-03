@@ -5,6 +5,7 @@
 
 import {
   ProviderError,
+  checkVectors,
   firstString,
   httpError,
   modelList,
@@ -24,7 +25,7 @@ import {
  * @typedef {import('./shared.js').Usage} Usage
  * @typedef {import('./shared.js').StreamEvent} StreamEvent
  * @typedef {import('./shared.js').Provider} Provider
- * @typedef {{ apiKey: string, baseUrl: string, tiers: { standard: string, fast: string, best: string }, extra?: string[], maxContext?: number }} GeminiSettings
+ * @typedef {{ apiKey: string, baseUrl: string, tiers: { standard: string, fast: string, best: string }, extra?: string[], maxContext?: number, embeddingModel?: string }} GeminiSettings
  */
 
 export const ID = 'gemini';
@@ -35,6 +36,8 @@ export const DEFAULT_MODELS = Object.freeze({
   fast: 'gemini-2.5-flash-lite',
   best: 'gemini-2.5-pro',
 });
+/** Embedding model for source search; GEMINI_EMBEDDING_MODEL overrides it. */
+export const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001';
 
 /**
  * @param {Record<string, string | undefined>} env
@@ -50,6 +53,7 @@ export function readSettings(env) {
     tiers,
     extra,
     maxContext: positiveInt(read('GEMINI_MAX_CONTEXT'), 1_000_000),
+    embeddingModel: read('GEMINI_EMBEDDING_MODEL') || DEFAULT_EMBEDDING_MODEL,
   };
 }
 
@@ -160,6 +164,7 @@ export function createGeminiProvider(settings, deps = {}) {
   const headers = { 'x-goog-api-key': settings.apiKey };
   /** @param {string} model @param {string} method */
   const url = (model, method) => `${baseUrl}/models/${encodeURIComponent(model)}:${method}`;
+  const embeddingModel = settings.embeddingModel || DEFAULT_EMBEDDING_MODEL;
 
   return {
     id: ID,
@@ -175,7 +180,9 @@ export function createGeminiProvider(settings, deps = {}) {
       streaming: true,
       reasoningControl: false,
       cost: 'paid',
+      embeddings: true,
     },
+    embeddingModel,
 
     async streamText(req, signal, options = {}) {
       const res = await postJson({
@@ -212,6 +219,22 @@ export function createGeminiProvider(settings, deps = {}) {
         usage: normalizeGeminiUsage(json?.usageMetadata),
         model: typeof json?.modelVersion === 'string' ? json.modelVersion : null,
       };
+    },
+
+    async embed(texts, signal) {
+      const res = await postJson({
+        url: url(embeddingModel, 'batchEmbedContents'),
+        headers,
+        body: { requests: texts.map((text) => ({ model: `models/${embeddingModel}`, content: { parts: [{ text }] } })) },
+        signal,
+        fetchImpl,
+        stream: false,
+      });
+      if (!res.ok) throw await httpError(res, LABEL);
+      const json = await readJson(res, LABEL);
+      const list = Array.isArray(json?.embeddings) ? json.embeddings.map((e) => e?.values) : null;
+      // The batch endpoint reports no token usage.
+      return { vectors: checkVectors(list, texts.length, LABEL), usage: { inputTokens: null, outputTokens: 0 } };
     },
   };
 }
