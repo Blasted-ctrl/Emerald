@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { DateTimeField, FormSheet, Text, TextField } from '@/components/ui';
+import { CalendarPlus } from 'lucide-react-native';
+
+import { Button, DateTimeField, FormSheet, Text, TextField } from '@/components/ui';
 import { db } from '@/database/client';
 import { coursesRepo } from '@/database/repositories/courses';
 import { examsRepo, validateExam } from '@/database/repositories/exams';
@@ -47,6 +49,7 @@ export function ExamFormScreen() {
 }
 
 function ExamForm({ courses, initial, presetCourseId }: { courses: Course[]; initial: Exam | null; presetCourseId: string | null }) {
+  const router = useRouter();
   const [courseId, setCourseId] = useState<string | null>(
     initial?.courseId ?? presetCourseId ?? (courses.length === 1 ? courses[0]!.id : null),
   );
@@ -146,6 +149,13 @@ function ExamForm({ courses, initial, presetCourseId }: { courses: Course[]; ini
       </View>
       <TextField label="Location" value={location} onChangeText={touch(setLocation)} placeholder="Room or building" />
       <TextField label="Notes" value={notes} onChangeText={touch(setNotes)} multiline placeholder="Chapters 1 to 4, formula sheet allowed" />
+      {initial ? (
+        <Button
+          label="Plan study sessions"
+          icon={CalendarPlus}
+          onPress={() => router.push({ pathname: '/study-plan', params: { examId: initial.id } })}
+        />
+      ) : null}
       {error ? (
         <Text variant="small" tone="danger">
           {error}

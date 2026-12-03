@@ -17,6 +17,7 @@ const FEATURE_LABELS: Record<string, string> = {
   exam: 'Exam generation',
   grading: 'Grading',
   handwriting: 'Handwriting',
+  study_plan: 'Study plans',
 };
 
 const fmt = new Intl.NumberFormat();
