@@ -8,6 +8,7 @@ import {
   estimateConcept,
   findResolvingEvidence,
   hitTest,
+  LAYOUT_PADDING,
   layoutGraph,
   nextChallenge,
   normalizeEdge,
@@ -148,7 +149,7 @@ describe('graph layout', () => {
 
   it('handles empty and single graphs', () => {
     expect(layoutGraph([], []).positions.size).toBe(0);
-    expect(layoutGraph([{ id: 'x', group: null }], []).positions.get('x')).toEqual({ x: 60, y: 60 });
+    expect(layoutGraph([{ id: 'x', group: null }], []).positions.get('x')).toEqual({ x: LAYOUT_PADDING, y: LAYOUT_PADDING });
   });
 
   it('hit-tests the nearest node within a radius', () => {

@@ -5,6 +5,7 @@ import { migration003 } from './003_study_ai';
 import { migration004 } from './004_calendar';
 import { migration005 } from './005_notes_library';
 import { migration006 } from './006_learning';
+import { migration007 } from './007_lab';
 import { migration009 } from './009_progress';
 import { migration010 } from './010_recall';
 
@@ -26,6 +27,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 4, name: 'calendar events, reminders and study plans', sql: migration004 },
   { version: 5, name: 'notes library: folders, favourites, tags, trash and PDF hashes', sql: migration005 },
   { version: 6, name: 'learner model, knowledge graph and mistake journal', sql: migration006 },
+  { version: 7, name: 'lab experiments and predictions', sql: migration007 },
   { version: 9, name: 'progression: quests, achievements, wallet, cosmetics', sql: migration009 },
   { version: 10, name: 'recall covers on notebook pages', sql: migration010 },
 ];
