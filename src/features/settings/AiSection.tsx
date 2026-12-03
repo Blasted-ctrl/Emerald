@@ -21,6 +21,7 @@ const FEATURE_LABELS: Record<string, string> = {
   study_plan: 'Study plans',
   studio: 'Studio',
   audio_question: 'Audio questions',
+  syllabus: 'Syllabus import',
 };
 
 const fmt = new Intl.NumberFormat();

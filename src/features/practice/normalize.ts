@@ -1,3 +1,4 @@
+import { isAssessmentType, type AssessmentType } from './assessment';
 import {
   cleanQuestion,
   MAX_OPTIONS,
@@ -28,6 +29,8 @@ export type GeneratedQuestion = {
   points: number;
   topic: string | null;
   source: string | null;
+  /** Present when generating from a blueprint. */
+  assessment?: string | null;
 };
 
 export type GeneratedExam = { title: string; questions: GeneratedQuestion[] };
@@ -204,7 +207,7 @@ export function sanitizeAiGrades(
  */
 export function normalizeGenerated(
   exam: Partial<GeneratedExam> | null | undefined,
-  opts: { allowedTypes: readonly QuestionType[]; markers: Set<string>; limit: number },
+  opts: { allowedTypes: readonly QuestionType[]; markers: Set<string>; limit: number; allowedAssessments?: readonly AssessmentType[] },
 ): NormalizeResult {
   const reasons: string[] = [];
   const questions: QuestionInput[] = [];
@@ -250,7 +253,15 @@ export function normalizeGenerated(
       explanation = `${explanation}${explanation ? '\n\n' : ''}Source: ${source.label}`;
     }
     const topic = tidy(str(g.topic)).slice(0, 80) || null;
-    const input = cleanQuestion({ prompt, explanation, points: normalizePoints(g.points), topic, key: key.key });
+    const assessment = opts.allowedAssessments && isAssessmentType(g.assessment) && opts.allowedAssessments.includes(g.assessment) ? g.assessment : null;
+    const input = cleanQuestion({
+      prompt,
+      explanation,
+      points: normalizePoints(g.points),
+      topic,
+      key: key.key,
+      ...(opts.allowedAssessments ? { assessment } : {}),
+    });
     const problem = validateQuestion(input);
     if (problem) {
       reasons.push(`Question ${n}: ${problem.toLowerCase()}`);

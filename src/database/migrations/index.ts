@@ -8,6 +8,7 @@ import { migration006 } from './006_learning';
 import { migration007 } from './007_lab';
 import { migration009 } from './009_progress';
 import { migration010 } from './010_recall';
+import { migration012 } from './012_exam_center';
 import { migration013 } from './013_studio';
 import { migration015 } from './015_formulas';
 import { migration016 } from './016_portfolio';
@@ -33,6 +34,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, name: 'lab experiments and predictions', sql: migration007 },
   { version: 9, name: 'progression: quests, achievements, wallet, cosmetics', sql: migration009 },
   { version: 10, name: 'recall covers on notebook pages', sql: migration010 },
+  { version: 12, name: 'exam command center, syllabus import, blueprints and drills', sql: migration012 },
   { version: 13, name: 'studio outputs, audio questions and learner progress', sql: migration013 },
   { version: 15, name: 'formula and theorem library', sql: migration015 },
   { version: 16, name: 'portfolio', sql: migration016 },

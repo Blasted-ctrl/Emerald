@@ -1,3 +1,4 @@
+import { ASSESSMENT_EVIDENCE, parseAssessment } from '@/features/practice/assessment';
 import type { ID } from '@/types/models';
 import { createId } from '@/utils/id';
 
@@ -78,6 +79,16 @@ export const QUESTION_KIND: Record<string, 'recall' | 'explanation' | 'procedure
   handwritten: 'procedure',
 };
 
+/**
+ * What a graded question is evidence of: its assessment type when set
+ * (explain → explanation, choose a method → strategy, unfamiliar problem →
+ * transfer, ...), otherwise a default by answer format.
+ */
+export function evidenceKindFor(type: string, assessment: string | null | undefined) {
+  const a = parseAssessment(assessment);
+  return a ? ASSESSMENT_EVIDENCE[a] : (QUESTION_KIND[type] ?? 'procedure');
+}
+
 const EXAM_DIFFICULTY: Record<string, number> = { easy: 0.3, medium: 0.5, hard: 0.8 };
 
 /**
@@ -92,13 +103,14 @@ export async function recordExamEvidence(db: SqlDatabase, attemptId: ID): Promis
     points_awarded: number | null;
     points: number;
     type: string;
+    assessment: string | null;
     topic_id: string | null;
     topic: string | null;
     course_id: string | null;
     difficulty: string | null;
     submitted_at: number | null;
   }>(
-    `SELECT a.id AS answer_id, a.points_awarded, q.points, q.type, q.topic_id, q.topic, e.course_id, e.difficulty, t.submitted_at
+    `SELECT a.id AS answer_id, a.points_awarded, q.points, q.type, q.assessment, q.topic_id, q.topic, e.course_id, e.difficulty, t.submitted_at
      FROM attempt_answers a
      JOIN exam_attempts t ON t.id = a.attempt_id
      JOIN questions q ON q.id = a.question_id
@@ -119,7 +131,7 @@ export async function recordExamEvidence(db: SqlDatabase, attemptId: ID): Promis
         r.answer_id,
         r.submitted_at,
         outcome,
-        QUESTION_KIND[r.type] ?? 'procedure',
+        evidenceKindFor(r.type, r.assessment),
         r.difficulty ? (EXAM_DIFFICULTY[r.difficulty] ?? null) : null,
         r.submitted_at,
       ];

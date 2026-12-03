@@ -1,5 +1,7 @@
 import type { ID } from '@/types/models';
 
+import type { AssessmentType } from './assessment';
+
 /**
  * Practice exam model and the storage format of questions and responses.
  *
@@ -60,6 +62,8 @@ export type Question = {
   points: number;
   topic: string | null;
   key: AnswerKey;
+  /** What the question asks the student to do (see ./assessment); null or missing when not set. */
+  assessment?: AssessmentType | null;
 };
 
 export type QuestionInput = {
@@ -68,6 +72,8 @@ export type QuestionInput = {
   points: number;
   topic: string | null;
   key: AnswerKey;
+  /** Left out (undefined) keeps the stored value on update; null clears it. */
+  assessment?: AssessmentType | null;
 };
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'mixed';
@@ -231,6 +237,7 @@ export function cleanQuestion(input: QuestionInput): QuestionInput {
     points: Math.round(input.points * 100) / 100,
     topic: input.topic?.trim() || null,
     key: cleaned,
+    ...(input.assessment !== undefined ? { assessment: input.assessment } : {}),
   };
 }
 

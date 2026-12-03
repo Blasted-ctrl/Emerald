@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveX,
   CalendarClock,
+  ClipboardList,
   FileText,
   FileUp,
   ListTodo,
@@ -128,6 +129,11 @@ export function CourseWorkspaceScreen() {
             icon={course.archivedAt ? ArchiveX : Archive}
             label={course.archivedAt ? 'Restore from archive' : 'Archive course'}
             onPress={() => setCourseArchived(course, !course.archivedAt)}
+          />
+          <Button
+            label="Import syllabus"
+            icon={ClipboardList}
+            onPress={() => router.push({ pathname: '/syllabus-import', params: { courseId: course.id } })}
           />
           <Button
             label="Edit"
