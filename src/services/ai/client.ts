@@ -100,7 +100,30 @@ async function send(path: string, payload: string, signal?: AbortSignal) {
 }
 
 /** Streams a tutor answer; `onDelta` receives text as it arrives. */
-export async function streamChat(req: RequestBase & { onDelta: (text: string) => void }): Promise<ChatResult> {
+/**
+ * The server sends a keep-alive comment every 15 seconds, so this long
+ * without any bytes means it went away (the PC slept or lost Wi-Fi).
+ */
+export const STREAM_IDLE_TIMEOUT_MS = 45_000;
+
+/** Resolves like reader.read(), or rejects when nothing arrives for `ms`. */
+function readWithin<T>(read: () => Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new AiError('network', 'The AI server stopped responding. Check that it is still running and the PC is awake, then retry.')), ms);
+    read().then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+export async function streamChat(req: RequestBase & { onDelta: (text: string) => void; idleTimeoutMs?: number }): Promise<ChatResult> {
   const res = await send('/v1/chat', body(req), req.signal);
   if (!res.ok) throw await errorFrom(res);
   if (!res.body) throw new AiError('server', 'The AI server sent an empty response.');
@@ -129,7 +152,7 @@ export async function streamChat(req: RequestBase & { onDelta: (text: string) =>
   const decoder = createUtf8Decoder();
   try {
     for (;;) {
-      const { done: finished, value } = await reader.read();
+      const { done: finished, value } = await readWithin(() => reader.read(), req.idleTimeoutMs ?? STREAM_IDLE_TIMEOUT_MS);
       if (finished) break;
       if (value) parser.push(decoder.decode(value));
     }
@@ -137,6 +160,11 @@ export async function streamChat(req: RequestBase & { onDelta: (text: string) =>
     parser.end();
   } catch (e) {
     if (req.signal?.aborted) throw new AiError('aborted', 'Stopped');
+    if (e instanceof AiError) {
+      // The idle watchdog fired: close the stalled connection.
+      reader.cancel().catch(() => undefined);
+      throw e;
+    }
     throw new AiError('network', `The connection to the AI server dropped (${e instanceof Error ? e.message : String(e)}).`);
   }
   if (failure) throw new AiError('server', failure);
