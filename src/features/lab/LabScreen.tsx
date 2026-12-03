@@ -17,6 +17,7 @@ import {
   Rows3,
   Search,
   Spline,
+  SquareTerminal,
   ToggleLeft,
   Trash2,
   TrendingUp,
@@ -137,7 +138,11 @@ export function LabScreen() {
   const stats = data?.stats;
 
   return (
-    <Screen title="Lab" subtitle="Interactive models for maths, engineering and computer science. Predict first, then run.">
+    <Screen
+      title="Lab"
+      subtitle="Interactive models for maths, engineering and computer science. Predict first, then run."
+      actions={<Button label="Code" icon={SquareTerminal} onPress={() => router.push('/lab/code')} accessibilityHint="Opens the code editor and sandbox" />}
+    >
       <View style={{ gap: space[8] }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
         {stats && stats.total > 0 ? (
           <View style={{ gap: space[3] }}>

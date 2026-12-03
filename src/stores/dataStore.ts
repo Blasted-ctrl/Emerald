@@ -25,6 +25,8 @@ export type Table =
   | 'formulas'
   | 'studio'
   | 'portfolio'
+  /** Code Lab snippets. */
+  | 'snippets'
   | 'sources'
   | 'jobs'
   | 'suggestions'
@@ -57,6 +59,7 @@ const zero = (): Record<Table, number> => ({
   formulas: 0,
   studio: 0,
   portfolio: 0,
+  snippets: 0,
   sources: 0,
   jobs: 0,
   suggestions: 0,
