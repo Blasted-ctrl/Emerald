@@ -19,7 +19,7 @@ generated cards and exams, AI grading), they go only to an AI server you run
 yourself, and only with material you explicitly choose to send.
 
 - **Status:** Phase 5 (calendar, reminders, study plans, analytics, backup) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
-- **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · Gesture Handler 3 · Skia · SQLite · Zustand · ts-fsrs · marked + MathJax · a dependency-free Node server for OpenAI
+- **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · Gesture Handler 3 · Skia · SQLite · Zustand · ts-fsrs · marked + MathJax · a dependency-free Node server for OpenAI, Anthropic, Gemini, OpenRouter and Ollama
 
 ## Contents
 
@@ -60,10 +60,10 @@ yourself, and only with material you explicitly choose to send.
 | **Notebooks** | Handwritten notes on a continuous, zoomable page stack. Pressure-sensitive pen, pencil and highlighter; whole-stroke and partial erasers; lasso select to move, resize, recolour or delete; text boxes; lines, rectangles and ellipses; undo and redo. Seven papers: blank, lined, grid, dotted, engineering, Cornell, isometric. Add, duplicate, reorder and delete pages; change paper per page. Everything saves as you write. Export to a vector PDF. |
 | **Documents** | Import PDFs from the Android file picker (the original is copied, never changed). Continuous scrolling with pinch-zoom, page thumbnails, bookmarks, text search, resume where you left off. Switch to annotate mode to write, highlight and add text on the pages; annotations are stored separately and export into an annotated PDF that keeps the original pages sharp and searchable. |
 | **Split view** | Any two of a document, a notebook and the AI tutor side by side with a draggable divider, from the editor's header. |
-| **AI Tutor** | Conversations with eight modes: Explain, Teach, Guide me (hints, never the answer), Quiz me (one question at a time with a running score), Check my work, Exam prep, Summarize and Study guide. Answers stream in and render Markdown, LaTeX (inline and display), code blocks and tables. Attach PDF pages, notebook pages (sent as images, so handwriting is read) and photos; a notice lists exactly what will be sent before you press send, and answers cite only real `[Title, page N]` markers. Stop, retry, errors with a retry button, history, and per-message token counts. Turn any answer into flashcards or save it as a study guide. Each course has its own tutor tab. |
+| **AI Tutor** | Conversations with twenty modes in four groups (Learn, Practice, Check, Create), including Guided learning (hints, never the full answer unless you ask), Problem-first discovery, First principles, Why am I stuck (one diagnostic question at a time), Bridge builder, Invent it yourself, Active recall, Teach it back, Check my work (finds the earliest consequential mistake), an applied scenario with a staged rubric, Exam prep, Summarize and Study guide. The tutor prompt is versioned (2.0.0) and treats attached material as untrusted data. Answers stream in and render Markdown, LaTeX (inline and display), code blocks and tables. Attach PDF pages, notebook pages (sent as images, so handwriting is read) and photos; a notice lists exactly what will be sent before you press send, and answers cite only real `[Title, page N]` markers. Stop, retry, errors with a retry button, history, and per-message token counts. Turn any answer into flashcards or save it as a study guide. Each course has its own tutor tab. |
 | **Flashcards** | Decks per course, cards with Markdown/LaTeX and an image per side, FSRS-7 scheduling (ts-fsrs) with Again/Hard/Good/Easy showing each next interval, learning steps, 20 new cards per deck per day, undo, review history, mastery (new, learning, young, mastered) and 30-day recall. Generate cards with AI from selected PDF or notebook pages, or from a tutor answer; drafts open for editing before anything is saved. |
 | **Practice exams** | Write exams with multiple choice (single or select-all), true/false, short answer, maths (numeric with tolerance, fractions, `pi`), code and handwritten (S Pen) questions, or generate them with AI from your material. Take them untimed or timed, in Practice mode (check as you go) or Simulation (answers hidden until submit); answers autosave and an unfinished attempt resumes. Deterministic grading on the device, AI grading for free-form answers and handwriting, manual override on every question, attempt history and retakes. **Weak topics** ranks topics by accuracy across all graded answers. |
-| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, S Pen side-button action, AI server address and access token, model choice (fast/standard/best), AI usage this month, reminders, backup and restore, data export, semesters, schema info. |
+| **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, S Pen side-button action, AI server address and access token, model choice (fast/standard/best), AI provider (Auto or a specific one) and model override, privacy (Any provider / Local only), the model that gave the last answer, AI usage this month, reminders, backup and restore, data export, semesters, schema info. |
 | **Navigation** | Collapsible sidebar on tablets (≥768 dp wide); bottom bar plus a "More" sheet on phones. Android back returns to Overview from any destination. |
 
 Nothing in the app is a decorative button that does nothing.
@@ -242,9 +242,11 @@ Copy `.env.example` to `.env.local`.
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `EXPO_PUBLIC_AI_BASE_URL` | app | Optional default for Settings → AI server address. Public, not a secret. |
-| `OPENAI_API_KEY` | `server/.env` only | Used by the backend. Never put it in the app or commit it. |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | `server/.env` only | Provider keys used by the backend (set any of them). Never put them in the app or commit them. |
+| `OLLAMA_BASE_URL` | `server/.env` | Local Ollama models, no key. The only provider allowed under Local only. |
 | `EMERALD_ACCESS_TOKEN` | `server/.env` only | Shared secret the app sends as a Bearer token; entered on the tablet in Settings (stored in the keystore). |
-| `OPENAI_MODEL_FAST` / `_STANDARD` / `_BEST` | `server/.env` | OpenAI model ids behind the three model choices. |
+| `<PROVIDER>_MODEL_FAST` / `_STANDARD` / `_BEST` | `server/.env` | Model ids behind the three model choices, per provider. |
+| `EMERALD_PROVIDER_ORDER`, `EMERALD_ROUTE_<TASK>`, `EMERALD_DAILY_TOKEN_BUDGET` | `server/.env` | Routing preference and an optional daily cloud-token cap. See [AI_PROVIDER_GUIDE.md](AI_PROVIDER_GUIDE.md). |
 
 Anything prefixed `EXPO_PUBLIC_` is compiled into the app bundle and readable by
 anyone with the APK, so secrets never use that prefix.
@@ -252,18 +254,22 @@ anyone with the APK, so secrets never use that prefix.
 ## AI backend
 
 The tutor, card and exam generation and AI grading go through a small server
-you run yourself (`server/`). It holds the OpenAI key; the app never contains
-it and never talks to OpenAI directly.
+you run yourself (`server/`). It holds the provider keys; the app never contains
+them and never talks to a provider directly. The server can use OpenAI,
+Anthropic, Google Gemini, OpenRouter and a local Ollama, and picks one per
+request by capability and your preference. These are developer API keys; a
+ChatGPT or Claude app subscription is not API access, and Emerald never
+automates consumer apps.
 
 ```
-Tablet (Emerald)  ──HTTPS/LAN, Bearer access token──▶  server/ (Node, no dependencies)  ──OPENAI_API_KEY──▶  OpenAI Responses API
+Tablet (Emerald)  ──HTTPS/LAN, Bearer access token──▶  server/ (Node, no dependencies)  ──provider keys──▶  OpenAI · Anthropic · Gemini · OpenRouter · Ollama (local)
 ```
 
 **Run it on your PC** (same Wi-Fi as the tablet):
 
 ```powershell
 cd server
-copy .env.example .env      # then edit .env: paste your OpenAI key
+copy .env.example .env      # then edit .env: set at least one provider key (or OLLAMA_BASE_URL)
 npm run token               # prints a random access token; put it in .env as EMERALD_ACCESS_TOKEN
 npm start                   # prints the address to use, e.g. http://192.168.1.20:8787
 ```
@@ -273,15 +279,20 @@ Windows asks whether Node may use the network the first time; allow it on
 address and the access token, and tap **Save and test**. The token is stored in
 Android's keystore (`expo-secure-store`), not in the database.
 
-- **Models:** the server maps three choices to OpenAI models from `server/.env`
-  (`OPENAI_MODEL_FAST`, `_STANDARD`, `_BEST`; defaults `gpt-6-luna`,
-  `gpt-6.2-sol`, `gpt-6.2-astra`). Pick one in Settings.
+- **Models:** each provider maps the three choices (Fast, Standard, Best) to
+  models from `server/.env`. Pick one in Settings.
+- **Providers and privacy:** **Settings → AI** offers Auto or any provider the
+  server reports, an optional model override, and privacy **Any provider** or
+  **Local only** (Ollama only; never falls back to the cloud). The model that
+  answered is shown under each tutor answer and in Settings. Routing rules,
+  budgets, retries and a Tailscale evaluation are in
+  [AI_PROVIDER_GUIDE.md](AI_PROVIDER_GUIDE.md).
 - **Endpoints:** `GET /health`, `POST /v1/chat` (streams Server-Sent Events) and
   `POST /v1/json` (structured output against a JSON schema). Requests are
   limited to 25 MB and 60 per minute; prompts and images are never logged.
 - **Usage:** every AI request records its token usage in the local `ai_usage`
   table; Settings shows this month's totals per feature.
-- **Hosting elsewhere:** any Node 22+ host works. Keep `OPENAI_API_KEY` and
+- **Hosting elsewhere:** any Node 22+ host works. Keep the provider keys and
   `EMERALD_ACCESS_TOKEN` in that host's secret settings and use HTTPS.
 
 Details, the full API and its tests are in [server/README.md](server/README.md).
@@ -345,7 +356,7 @@ emerald/
 ├── modules/
 │   ├── emerald-pdf/       Local Expo module: PDF page rendering and text (Kotlin PdfRenderer, Swift PDFKit)
 │   └── emerald-stylus/    Local Expo module: S Pen side button / eraser state (Android)
-├── server/                AI backend (Node, no dependencies): holds the OpenAI key, streams answers
+├── server/                AI backend (Node, no dependencies): holds the provider keys, routes and streams answers
 ├── plugins/               Expo config plugins (Windows C++ path fix, release signing)
 ├── scripts/               Release key and local APK build scripts
 ├── tests/                 Jest tests (repositories run real SQL via node:sqlite)
@@ -477,8 +488,10 @@ streaming, TeX → SVG), the tutor and usage repositories, page-range parsing,
 flashcards (queue order, daily new-card limit, review and exact undo, stats,
 AI card cleaning), and practice exams (grading for every question type, partial
 credit, numeric tolerance, attempts, overrides, weak-topic maths, cleaning of
-AI-generated questions). The server has its own 85 tests (`cd server; npm test`)
-against a fake OpenAI.
+AI-generated questions). The server has its own 169 tests (`cd server; npm test`)
+against a fake OpenAI and stubbed `fetch` for every provider (streaming, JSON,
+errors, aborts), plus routing (Local only never reaches the cloud), budget and
+retry rules.
 
 Phase 5 added tests for repeat rules (intervals, weekdays, month ends, deleted
 occurrences, daylight-saving changes), the day-view layout, the study-plan slot
@@ -507,6 +520,9 @@ hit test per move is far below a frame). 342 app tests in total.
   server with a stand-in for OpenAI, not against OpenAI itself. Where OpenAI reports
   token usage in streamed answers is read defensively; if it differs, usage shows as
   zero rather than breaking anything.
+- Anthropic, Gemini, OpenRouter and Ollama are implemented from their documented
+  APIs and tested only against stubbed responses; none has been called live yet.
+  Their default model ids may need overriding in `server/.env`.
 - Photos attached to a tutor message are sent once and not stored, so retrying that
   answer after an app restart goes without them.
 - Flashcard and exam keyboard shortcuts work in the web preview only.

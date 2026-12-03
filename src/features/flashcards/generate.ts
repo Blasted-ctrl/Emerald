@@ -29,6 +29,7 @@ export async function generateCards(opts: {
   }
   opts.onProgress?.('Writing cards');
   const { data, model, usage } = await requestJson<{ cards: RawCard[] }>({
+    task: 'generation',
     instructions: buildInstructions({ count: opts.count, style: opts.style, focus: opts.focus, hasMaterial, citationRules: CITATION_RULES }),
     messages: [{ role: 'user', content: [...parts, { type: 'text', text: buildRequest({ count: opts.count, focus: opts.focus, hasMaterial }) }] }],
     schema: { name: CARDS_SCHEMA.name, schema: CARDS_SCHEMA.schema as unknown as Record<string, unknown> },

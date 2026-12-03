@@ -14,6 +14,8 @@ type Props = {
   liveText?: string;
   livePhase?: 'preparing' | 'streaming';
   liveProgress?: string | null;
+  /** Model the server picked for the answer that is streaming. */
+  liveModel?: string | null;
   isLast: boolean;
   busy: boolean;
   onRetry: () => void;
@@ -23,7 +25,7 @@ type Props = {
 
 const fmt = new Intl.NumberFormat();
 
-export const MessageView = memo(function MessageView({ message, liveText, livePhase, liveProgress, isLast, busy, onRetry, onSaveGuide, onMakeCards }: Props) {
+export const MessageView = memo(function MessageView({ message, liveText, livePhase, liveProgress, liveModel, isLast, busy, onRetry, onSaveGuide, onMakeCards }: Props) {
   const { colors } = useTheme();
 
   if (message.role === 'user') {
@@ -62,6 +64,11 @@ export const MessageView = memo(function MessageView({ message, liveText, livePh
           <Text variant="small" tone="muted">
             {livePhase === 'preparing' ? (liveProgress ?? 'Preparing your material') : 'Thinking'}
           </Text>
+          {livePhase !== 'preparing' && liveModel ? (
+            <Text variant="mono" tone="muted" numberOfLines={1} style={styles.model}>
+              {liveModel}
+            </Text>
+          ) : null}
         </View>
       ) : text ? (
         <RichText text={text} streaming={streaming} selectable={!streaming} />
@@ -89,18 +96,27 @@ export const MessageView = memo(function MessageView({ message, liveText, livePh
           <Button label="Save as guide" size="sm" variant="ghost" icon={BookmarkPlus} onPress={() => onSaveGuide(message)} />
           {isLast ? <Button label="Retry" size="sm" variant="ghost" icon={RotateCcw} onPress={onRetry} disabled={busy} /> : null}
           <View style={{ flex: 1 }} />
-          {message.tokensIn != null || message.tokensOut != null ? (
-            <Text variant="mono" tone="muted" tabular>
-              {fmt.format((message.tokensIn ?? 0) + (message.tokensOut ?? 0))} tokens
-            </Text>
-          ) : null}
+          <AnswerMeta model={message.model} tokensIn={message.tokensIn} tokensOut={message.tokensOut} />
         </View>
       ) : null}
     </View>
   );
 });
 
+/** The model that wrote an answer and its size, in small muted type. */
+function AnswerMeta({ model, tokensIn, tokensOut }: { model: string | null; tokensIn: number | null; tokensOut: number | null }) {
+  const tokens = tokensIn != null || tokensOut != null ? `${fmt.format((tokensIn ?? 0) + (tokensOut ?? 0))} tokens` : null;
+  const text = [model, tokens].filter(Boolean).join(' · ');
+  if (!text) return null;
+  return (
+    <Text variant="mono" tone="muted" tabular numberOfLines={1} style={styles.model} accessibilityLabel={model ? `Answered by ${model}` : undefined}>
+      {text}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  model: { flexShrink: 1, fontSize: 11 },
   userWrap: { alignItems: 'flex-end' },
   user: {
     maxWidth: '82%',

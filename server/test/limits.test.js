@@ -163,7 +163,7 @@ describe('streaming lifecycle', () => {
       assert.equal(outcome, 'aborted');
 
       await new Promise((r) => setTimeout(r, 20));
-      assert.match(app.logs.at(-1) ?? '', /POST \/v1\/chat 200 \d+ms model=standard in=- out=- aborted$/);
+      assert.match(app.logs.at(-1) ?? '', /POST \/v1\/chat 200 \d+ms model=standard provider=openai in=- out=- aborted$/);
     } finally {
       await app.close();
       await upstream.close();

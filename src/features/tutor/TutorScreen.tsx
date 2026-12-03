@@ -71,7 +71,7 @@ export function TutorScreen() {
               <EmptyState
                 icon={Sparkles}
                 title={selectedId ? 'Conversation not found' : 'Ask about anything you are studying'}
-                body="Pick a mode such as Explain, Guide me or Quiz me, attach the PDF or notebook pages to use, and the tutor answers from your material with page references."
+                body="Pick a mode such as Explain, Guided learning or Quiz me, attach the PDF or notebook pages to use, and the tutor answers from your material with page references."
                 action={<Button label="New conversation" icon={Plus} variant="primary" onPress={create} />}
               />
             </View>

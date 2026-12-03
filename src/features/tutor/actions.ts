@@ -38,6 +38,7 @@ const CARD_SCHEMA = {
 export async function makeCardsFromAnswer(message: TutorMessage, conversation: Conversation): Promise<void> {
   const result = await requestJson<GeneratedCards>({
     model: 'fast',
+    task: 'generation',
     instructions: [
       'You turn a tutor explanation into high-quality spaced-repetition flashcards for a university student.',
       'Make 3 to 12 atomic cards: one fact, definition, formula or step per card. Questions must make sense on their own without the explanation. Prefer "why" and "how" questions over trivia. Keep backs short.',
