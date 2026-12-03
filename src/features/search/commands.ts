@@ -1,9 +1,12 @@
 import {
   BookPlus,
   CalendarPlus,
+  ClipboardList,
   ClipboardPlus,
   Clock,
+  Dumbbell,
   FilePlus2,
+  LayoutList,
   ListPlus,
   MoonStar,
   NotebookPen,
@@ -35,6 +38,9 @@ const ACTIONS: Command[] = [
   { id: 'new-event', label: 'New calendar event', keywords: 'lecture class meeting schedule repeat', icon: CalendarPlus, href: '/event-form' },
   { id: 'log-study', label: 'Log study time', keywords: 'session manual hours record', icon: Clock, href: '/session-form' },
   { id: 'start-focus', label: 'Start a focus session', keywords: 'pomodoro timer stopwatch concentrate', icon: Timer, href: '/focus' },
+  { id: 'import-syllabus', label: 'Import a syllabus', keywords: 'course outline schedule exams deadlines topics', icon: ClipboardList, href: '/syllabus-import' },
+  { id: 'drills', label: 'Practise with drills', keywords: 'strategy method notation units graphs estimation literacy', icon: Dumbbell, href: '/drills' },
+  { id: 'blueprints', label: 'Exam blueprints', keywords: 'assessment types explain derive spot error predict template', icon: LayoutList, href: '/blueprints' },
   {
     id: 'toggle-theme',
     label: 'Switch between light and dark',

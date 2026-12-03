@@ -7,7 +7,7 @@ import { radius, space } from '@/theme/tokens';
 import type { Course, Exam } from '@/types/models';
 import { calendarDaysBetween, format } from '@/utils/date';
 
-/** Exam with a countdown figure. Past exams are dimmed. */
+/** Exam with a countdown figure; opens its Command Center. Past exams are dimmed. */
 export function ExamRow({
   exam,
   course,
@@ -35,8 +35,8 @@ export function ExamRow({
     <PressableScale
       static
       accessibilityRole="button"
-      accessibilityLabel={`${exam.title}, ${format.dateTime(exam.startsAt)}. Edit`}
-      onPress={() => router.push({ pathname: '/exam-form', params: { id: exam.id } })}
+      accessibilityLabel={`${exam.title}, ${format.dateTime(exam.startsAt)}. Open`}
+      onPress={() => router.push({ pathname: '/exam-center', params: { examId: exam.id } })}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: pressed ? colors.raised : 'transparent', opacity: past ? 0.55 : 1 },

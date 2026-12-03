@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Button, FieldLabel, FormSheet, SegmentedControl, Text, TextField } from '@/components/ui';
 import { db } from '@/database/client';
+import { blueprintsRepo, type BlueprintListItem } from '@/database/repositories/blueprints';
 import { coursesRepo } from '@/database/repositories/courses';
 import { practiceRepo } from '@/database/repositories/practice';
 import { CoursePicker } from '@/features/courses/CoursePicker';
@@ -18,6 +19,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import type { Course } from '@/types/models';
 
+import { ASSESSMENT_LABELS } from './assessment';
+import { blueprintPoints, blueprintQuestionCount } from './blueprint';
 import { Chip, Stepper } from './components';
 import { generateExam, MAX_GENERATED, MIN_GENERATED } from './generate';
 import { QUESTION_TYPE_LABELS, QUESTION_TYPES, type Difficulty, type QuestionType } from './model';
@@ -25,13 +28,24 @@ import { QUESTION_TYPE_LABELS, QUESTION_TYPES, type Difficulty, type QuestionTyp
 export function GenerateExamScreen() {
   const { courseId, focus } = useLocalSearchParams<{ courseId?: string; focus?: string }>();
   const courses = useQuery(() => coursesRepo.list(db()), ['courses']);
-  if (courses.loading) return null;
-  return <GenerateForm courses={courses.data ?? []} presetCourseId={courseId ?? null} presetFocus={focus ?? ''} />;
+  const blueprints = useQuery(() => blueprintsRepo.list(db()), ['practice']);
+  if (courses.loading || blueprints.loading) return null;
+  return <GenerateForm courses={courses.data ?? []} blueprints={blueprints.data ?? []} presetCourseId={courseId ?? null} presetFocus={focus ?? ''} />;
 }
 
 const DEFAULT_TYPES: QuestionType[] = ['multiple_choice', 'true_false', 'short_answer', 'math'];
 
-function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Course[]; presetCourseId: string | null; presetFocus: string }) {
+function GenerateForm({
+  courses,
+  blueprints,
+  presetCourseId,
+  presetFocus,
+}: {
+  courses: Course[];
+  blueprints: BlueprintListItem[];
+  presetCourseId: string | null;
+  presetFocus: string;
+}) {
   const router = useRouter();
   const { colors } = useTheme();
   const aiReady = useAiConfigured();
@@ -44,12 +58,14 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
   const [timed, setTimed] = useState(false);
   const [minutes, setMinutes] = useState(30);
   const [progress, setProgress] = useState<string | null>(null);
+  const [blueprintId, setBlueprintId] = useState<string | null>(null);
+  const blueprint = blueprints.find((b) => b.id === blueprintId) ?? null;
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
   const toggleType = (t: QuestionType) => setTypes((list) => (list.includes(t) ? list.filter((x) => x !== t) : QUESTION_TYPES.filter((x) => x === t || list.includes(x))));
   const hasInput = material.length > 0 || focus.trim().length > 0;
-  const canSave = aiReady && types.length > 0 && hasInput;
+  const canSave = aiReady && (blueprint != null || types.length > 0) && hasInput;
 
   const generate = async () => {
     if (!aiReady) throw new Error('Connect the AI server in Settings first.');
@@ -63,6 +79,7 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
         count,
         difficulty,
         types,
+        blueprint: blueprint?.spec ?? null,
         focus,
         courseName: course ? [course.code, course.name].filter(Boolean).join(' ') : null,
         signal: controller.signal,
@@ -81,10 +98,10 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
             title: result.title,
             description: focus.trim() ? `Focus: ${focus.trim()}` : '',
             courseId,
-            timeLimitMinutes: timed ? minutes : null,
+            timeLimitMinutes: timed ? minutes : (blueprint?.spec.timeLimitMinutes ?? null),
             difficulty,
           },
-          { source: 'ai', sources: result.sources, questions: result.questions },
+          { source: 'ai', sources: result.sources, questions: result.questions, blueprint: blueprint?.spec ?? null },
         ),
       );
       const n = result.questions.length;
@@ -125,7 +142,24 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
         placeholder="Chapters, topics or skills to practise"
         helper={material.length ? 'Optional.' : 'Without material, the exam is written from the focus text and general course knowledge.'}
       />
-      <Stepper label="Questions" value={count} onChange={setCount} min={MIN_GENERATED} max={MAX_GENERATED} />
+      {blueprints.length ? (
+        <View style={{ gap: space[2] }}>
+          <FieldLabel label="Blueprint" hint="The mix of question kinds to test" />
+          <View style={styles.wrap}>
+            <Chip label="None" selected={blueprintId == null} onPress={() => setBlueprintId(null)} />
+            {blueprints.map((b) => (
+              <Chip key={b.id} label={b.name} selected={blueprintId === b.id} onPress={() => setBlueprintId(b.id)} />
+            ))}
+          </View>
+          {blueprint ? (
+            <Text variant="small" tone="secondary">
+              {blueprintQuestionCount(blueprint.spec)} questions, {blueprintPoints(blueprint.spec)} points:{' '}
+              {blueprint.spec.sections.map((x) => `${x.count} ${ASSESSMENT_LABELS[x.assessment].toLowerCase()}`).join(', ')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {blueprint ? null : <Stepper label="Questions" value={count} onChange={setCount} min={MIN_GENERATED} max={MAX_GENERATED} />}
       <View style={{ gap: space[2] }}>
         <FieldLabel label="Difficulty" />
         <SegmentedControl
@@ -140,6 +174,7 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
           ]}
         />
       </View>
+      {blueprint ? null : (
       <View style={{ gap: space[2] }}>
         <FieldLabel label="Question types" hint={types.length ? undefined : 'Choose at least one'} />
         <View style={styles.wrap}>
@@ -148,6 +183,7 @@ function GenerateForm({ courses, presetCourseId, presetFocus }: { courses: Cours
           ))}
         </View>
       </View>
+      )}
       <View style={{ gap: space[2] }}>
         <FieldLabel label="Time limit" />
         <SegmentedControl

@@ -14,6 +14,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 import { format, formatDuration } from '@/utils/date';
 
+import { ASSESSMENT_LABELS } from './assessment';
+import { assessmentMix, blueprintCoverage, type BlueprintSpec } from './blueprint';
 import { Badge, formatRatio, useRatioColor } from './components';
 import { examMeta } from './ExamCard';
 import { formatPoints, QUESTION_TYPE_LABELS, type Question } from './model';
@@ -137,6 +139,7 @@ export function ExamDetailScreen() {
               <EmptyState compact icon={History} title="Not attempted yet" body="Your score, time and answers are kept for every attempt." />
             )}
           </Card>
+          <AssessmentPanel exam={exam} questions={questions} />
           {exam.sources.length ? (
             <Card>
               <SectionHeader title="Generated from" />
@@ -152,6 +155,50 @@ export function ExamDetailScreen() {
         </View>
       </View>
     </Screen>
+  );
+}
+
+/** What the questions test, and how they match the blueprint the exam was made from. */
+function AssessmentPanel({ exam, questions }: { exam: { blueprint: BlueprintSpec | null }; questions: Question[] }) {
+  if (!questions.length) return null;
+  const mix = assessmentMix(questions);
+  const coverage = exam.blueprint ? blueprintCoverage(exam.blueprint, questions) : null;
+  return (
+    <Card>
+      <SectionHeader title="What it tests" />
+      <View style={{ gap: space[2] }}>
+        {mix.map((m) => (
+          <View key={m.assessment ?? 'none'} style={styles.mixRow}>
+            <Text variant="small" tone={m.assessment ? 'primary' : 'muted'} style={{ flex: 1 }}>
+              {m.assessment ? ASSESSMENT_LABELS[m.assessment] : 'Not set'}
+            </Text>
+            <Text variant="mono" tone="muted" tabular>
+              {m.count}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {coverage ? (
+        <View style={{ gap: space[2], marginTop: space[4] }}>
+          <Text variant="label">{coverage.complete ? 'Matches its blueprint' : 'Blueprint coverage'}</Text>
+          {coverage.rows.map((r, i) => (
+            <View key={i} style={styles.mixRow}>
+              <Text variant="small" style={{ flex: 1 }}>
+                {ASSESSMENT_LABELS[r.assessment]} · {QUESTION_TYPE_LABELS[r.format]}
+              </Text>
+              <Text variant="mono" tone={r.have < r.wanted ? 'warning' : 'muted'} tabular>
+                {r.have}/{r.wanted}
+              </Text>
+            </View>
+          ))}
+          {coverage.extra ? (
+            <Text variant="small" tone="muted">
+              {coverage.extra} {coverage.extra === 1 ? 'question is' : 'questions are'} outside the blueprint.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
@@ -174,7 +221,7 @@ function QuestionRow({ question: q, index, count, onPress }: { question: Questio
           {/* Rendered so formulas read as maths; long prompts are cut to their first paragraph. */}
           <RichText text={q.prompt.split(/\n\s*\n/)[0] ?? q.prompt} size="small" />
           <Text variant="caption" tone="muted">
-            {[QUESTION_TYPE_LABELS[q.key.type], `${formatPoints(q.points)} pt${q.points === 1 ? '' : 's'}`, q.topic].filter(Boolean).join(' · ')}
+            {[q.assessment ? ASSESSMENT_LABELS[q.assessment] : null, QUESTION_TYPE_LABELS[q.key.type], `${formatPoints(q.points)} pt${q.points === 1 ? '' : 's'}`, q.topic].filter(Boolean).join(' · ')}
           </Text>
         </View>
       </PressableScale>
@@ -232,6 +279,7 @@ const styles = StyleSheet.create({
   main: { flex: 3, minWidth: 0, alignSelf: 'stretch' },
   side: { flex: 2, minWidth: 0, alignSelf: 'stretch' },
   qRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  mixRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   qMain: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingVertical: space[3], minHeight: 56, borderRadius: 8 },
   qNumber: { width: 24, paddingTop: 3, textAlign: 'right' },
   aRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 60, paddingVertical: space[2] },

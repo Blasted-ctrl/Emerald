@@ -13,6 +13,7 @@ import { confirm, showError, showToast } from '@/stores/overlayStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
+import { ASSESSMENT_HINTS, ASSESSMENT_LABELS, ASSESSMENT_TYPES, type AssessmentType } from './assessment';
 import { Chip, Stepper } from './components';
 import { KeyEditor } from './KeyEditor';
 import {
@@ -91,6 +92,7 @@ function QuestionForm({
   const [explanation, setExplanation] = useState(initial?.explanation ?? '');
   const [points, setPoints] = useState(initial?.points ?? (defaultType === 'multiple_choice' || defaultType === 'true_false' ? 1 : 2));
   const [topic, setTopic] = useState(initial?.topic ?? '');
+  const [assessment, setAssessment] = useState<AssessmentType | null>(initial?.assessment ?? null);
   const [dirty, setDirty] = useState(false);
   const [savingAnother, setSavingAnother] = useState(false);
   const touch =
@@ -101,7 +103,7 @@ function QuestionForm({
     };
 
   const key = keys[type];
-  const input = cleanQuestion({ prompt, explanation, points, topic: topic || null, key });
+  const input = cleanQuestion({ prompt, explanation, points, topic: topic || null, key, assessment });
   const problem = validateQuestion(input);
 
   const persist = async () => {
@@ -156,6 +158,14 @@ function QuestionForm({
         <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Question type">
           {QUESTION_TYPES.map((t) => (
             <Chip key={t} label={QUESTION_TYPE_LABELS[t]} selected={type === t} onPress={() => touch(setType)(t)} />
+          ))}
+        </View>
+      </View>
+      <View style={{ gap: space[2] }}>
+        <FieldLabel label="What it tests" hint={assessment ? ASSESSMENT_HINTS[assessment] : 'Optional. Explaining, deriving or choosing a method count as different evidence.'} />
+        <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Assessment type">
+          {ASSESSMENT_TYPES.map((a) => (
+            <Chip key={a} label={ASSESSMENT_LABELS[a]} selected={assessment === a} onPress={() => touch(setAssessment)(assessment === a ? null : a)} />
           ))}
         </View>
       </View>

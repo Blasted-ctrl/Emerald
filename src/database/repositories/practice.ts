@@ -1,3 +1,5 @@
+import { parseAssessment } from '@/features/practice/assessment';
+import { parseSpec, type BlueprintSpec } from '@/features/practice/blueprint';
 import { clampPoints, gradeAnswer } from '@/features/practice/grading';
 import {
   cleanQuestion,
@@ -32,6 +34,8 @@ export type PracticeExam = {
   source: 'manual' | 'ai';
   /** Material the AI used, one line per item (AI exams only). */
   sources: string[];
+  /** Snapshot of the blueprint the exam was built from, if any. */
+  blueprint: BlueprintSpec | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -123,6 +127,7 @@ type ExamRow = {
   difficulty: string | null;
   source: string;
   sources: string | null;
+  blueprint?: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -152,6 +157,7 @@ type QuestionRow = {
   topic: string | null;
   tolerance: number | null;
   language: string | null;
+  assessment?: string | null;
 };
 
 type AttemptRow = {
@@ -200,6 +206,7 @@ const mapExam = (r: ExamRow): PracticeExam => ({
   difficulty: r.difficulty && DIFFS.has(r.difficulty) ? (r.difficulty as Difficulty) : null,
   source: r.source === 'ai' ? 'ai' : 'manual',
   sources: parseSources(r.sources),
+  blueprint: parseSpec(r.blueprint),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -226,6 +233,7 @@ const mapQuestion = (r: QuestionRow): Question => ({
   points: r.points,
   topic: r.topic,
   key: decodeKey({ type: r.type as QuestionType, options: r.options, answer: r.answer, tolerance: r.tolerance, language: r.language }),
+  assessment: parseAssessment(r.assessment),
 });
 
 const mapAttempt = (r: AttemptRow): Attempt => ({
@@ -295,9 +303,9 @@ async function insertQuestion(db: SqlDatabase, examId: ID, position: number, inp
   const enc = encodeKey(q.key);
   const id = createId(now);
   await db.runAsync(
-    `INSERT INTO questions (id, exam_id, position, type, prompt, options, answer, explanation, points, topic, tolerance, language)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, examId, position, enc.type, q.prompt, enc.options, enc.answer, q.explanation, q.points, q.topic, enc.tolerance, enc.language],
+    `INSERT INTO questions (id, exam_id, position, type, prompt, options, answer, explanation, points, topic, tolerance, language, assessment)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, examId, position, enc.type, q.prompt, enc.options, enc.answer, q.explanation, q.points, q.topic, enc.tolerance, enc.language, q.assessment ?? null],
   );
   return id;
 }
@@ -357,7 +365,7 @@ export const practiceRepo = {
   async create(
     db: SqlDatabase,
     input: ExamInput,
-    extra: { source?: 'manual' | 'ai'; sources?: string[]; questions?: QuestionInput[] } = {},
+    extra: { source?: 'manual' | 'ai'; sources?: string[]; questions?: QuestionInput[]; blueprint?: BlueprintSpec | null } = {},
     now = Date.now(),
   ): Promise<ID> {
     const problem = validateExam(input);
@@ -365,8 +373,8 @@ export const practiceRepo = {
     const id = createId(now);
     await db.transaction(async () => {
       await db.runAsync(
-        `INSERT INTO practice_exams (id, course_id, title, description, time_limit_minutes, difficulty, source, sources, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO practice_exams (id, course_id, title, description, time_limit_minutes, difficulty, source, sources, blueprint, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           input.courseId,
@@ -376,6 +384,7 @@ export const practiceRepo = {
           input.difficulty,
           extra.source ?? 'manual',
           extra.sources?.length ? JSON.stringify(extra.sources) : null,
+          extra.blueprint ? JSON.stringify(extra.blueprint) : null,
           now,
           now,
         ],
@@ -434,6 +443,7 @@ export const practiceRepo = {
          WHERE id = ?`,
         [enc.type, q.prompt, enc.options, enc.answer, q.explanation, q.points, q.topic, enc.tolerance, enc.language, id],
       );
+      if (q.assessment !== undefined) await db.runAsync('UPDATE questions SET assessment = ? WHERE id = ?', [q.assessment, id]);
       await touchExam(db, existing.exam_id, now);
     });
   },

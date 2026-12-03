@@ -4,6 +4,8 @@ import { requestJson, type ContentPart, type ModelKey } from '@/services/ai/clie
 import { useAiConnection } from '@/services/ai/connection';
 import { buildMaterial, CITATION_RULES, type MaterialItem } from '@/services/ai/material';
 
+import { ASSESSMENT_TYPES } from './assessment';
+import { blueprintInstructions, blueprintQuestionCount, fitToBlueprint, type BlueprintSpec } from './blueprint';
 import { QUESTION_TYPE_LABELS, type Difficulty, type QuestionType } from './model';
 import { extractMarkers, normalizeGenerated, type GeneratedExam, type NormalizeResult } from './normalize';
 
@@ -18,6 +20,8 @@ export type GenerateOptions = {
   /** Topics or chapters to concentrate on. */
   focus: string;
   courseName: string | null;
+  /** When set, the exam follows this recipe: count, types and difficulty come from its sections. */
+  blueprint?: BlueprintSpec | null;
   signal?: AbortSignal;
   onProgress?: (label: string) => void;
 };
@@ -31,7 +35,8 @@ export function gradingModel(): ModelKey {
 
 const nullable = (type: string) => ({ type: [type, 'null'] });
 
-function schemaFor(types: QuestionType[]) {
+function schemaFor(types: QuestionType[], withAssessment: boolean) {
+  const required = ['type', 'prompt', 'options', 'answer', 'acceptedAnswers', 'tolerance', 'language', 'explanation', 'points', 'topic', 'source'];
   return {
     name: 'practice_exam',
     schema: {
@@ -45,7 +50,7 @@ function schemaFor(types: QuestionType[]) {
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['type', 'prompt', 'options', 'answer', 'acceptedAnswers', 'tolerance', 'language', 'explanation', 'points', 'topic', 'source'],
+            required: withAssessment ? [...required, 'assessment'] : required,
             properties: {
               type: { type: 'string', enum: types },
               prompt: { type: 'string' },
@@ -58,6 +63,7 @@ function schemaFor(types: QuestionType[]) {
               points: { type: 'number' },
               topic: nullable('string'),
               source: nullable('string'),
+              ...(withAssessment ? { assessment: { type: 'string', enum: [...ASSESSMENT_TYPES] } } : {}),
             },
           },
         },
@@ -82,10 +88,19 @@ const TYPE_RULES: Record<QuestionType, string> = {
 function instructions(opts: GenerateOptions, hasMaterial: boolean): string {
   const difficulty =
     opts.difficulty === 'mixed' ? 'a mix of easy, medium and hard questions' : `${opts.difficulty} questions`;
+  const plan = opts.blueprint
+    ? [
+        `Follow this blueprint exactly, section by section, in order (${opts.count} questions in total). Set "assessment" on every question to its section's value:`,
+        ...blueprintInstructions(opts.blueprint).map((l) => `- ${l}`),
+        'A question\'s "assessment" must describe what it really asks: an "explain" question asks why, a "spot_error" question shows a worked solution with one wrong step, a "strategy" question asks which method fits and why without requiring the full solution, an "unfamiliar" question uses the idea in a new context.',
+      ]
+    : [
+        `Write exactly ${opts.count} questions: ${difficulty}.`,
+        `Use only these question types, spread sensibly: ${opts.types.map((t) => QUESTION_TYPE_LABELS[t]).join(', ')}.`,
+      ];
   return [
     'You write practice exams for a university student. Return JSON matching the schema.',
-    `Write exactly ${opts.count} questions: ${difficulty}.`,
-    `Use only these question types, spread sensibly: ${opts.types.map((t) => QUESTION_TYPE_LABELS[t]).join(', ')}.`,
+    ...plan,
     'Rules per type:',
     ...opts.types.map((t) => `- ${TYPE_RULES[t]}`),
     'For every question: "prompt" is Markdown; write maths in LaTeX between $...$ (inline) or $$...$$ (display). "explanation" explains why the answer is right in 1-4 sentences and may show working. "points": 1 for multiple choice and true/false, 2-5 for open questions by effort. "topic" is a short topic label of 1-4 words; reuse the same label for questions on the same topic. Set fields that do not apply to null.',
@@ -102,8 +117,13 @@ function instructions(opts: GenerateOptions, hasMaterial: boolean): string {
  * Generates an exam from the selected material. Records token usage. The
  * result is validated and repaired; invalid questions are dropped and counted.
  */
-export async function generateExam(opts: GenerateOptions): Promise<GenerateResult> {
-  const count = Math.max(MIN_GENERATED, Math.min(MAX_GENERATED, Math.round(opts.count)));
+export async function generateExam(raw: GenerateOptions): Promise<GenerateResult> {
+  const blueprint = raw.blueprint ?? null;
+  // A blueprint decides the count and the answer formats.
+  const opts: GenerateOptions = blueprint
+    ? { ...raw, count: blueprintQuestionCount(blueprint), types: [...new Set(blueprint.sections.map((s) => s.format))] }
+    : raw;
+  const count = blueprint ? opts.count : Math.max(MIN_GENERATED, Math.min(MAX_GENERATED, Math.round(opts.count)));
   if (!opts.types.length) throw new Error('Choose at least one question type');
   opts.onProgress?.('Preparing material');
   const { parts, summary } = await buildMaterial(opts.material, opts.onProgress);
@@ -126,7 +146,7 @@ export async function generateExam(opts: GenerateOptions): Promise<GenerateResul
   const { data, model, usage } = await requestJson<GeneratedExam>({
     instructions: instructions({ ...opts, count }, hasMaterial),
     messages: [{ role: 'user', content: request }],
-    schema: schemaFor(opts.types),
+    schema: schemaFor(opts.types, !!blueprint),
     model: gradingModel(),
     task: 'generation',
     reasoning: 'medium',
@@ -134,6 +154,20 @@ export async function generateExam(opts: GenerateOptions): Promise<GenerateResul
   });
   await aiUsageRepo.record(db(), 'exam', model, usage).catch(() => undefined);
   const markers = extractMarkers(parts.filter((p): p is { type: 'text'; text: string } => p.type === 'text').map((p) => p.text));
-  const result = normalizeGenerated(data, { allowedTypes: opts.types, markers, limit: count });
-  return { ...result, sources: summary.lines };
+  const result = normalizeGenerated(data, {
+    allowedTypes: opts.types,
+    markers,
+    // A few extra are kept so fitToBlueprint can pick the ones that match.
+    limit: blueprint ? count + 10 : count,
+    allowedAssessments: blueprint ? [...new Set(blueprint.sections.map((s) => s.assessment))] : undefined,
+  });
+  if (!blueprint) return { ...result, sources: summary.lines };
+  const fitted = fitToBlueprint(blueprint, result.questions);
+  return {
+    ...result,
+    questions: fitted.questions,
+    dropped: result.dropped + fitted.dropped,
+    reasons: [...result.reasons, ...(fitted.dropped ? [`${fitted.dropped} question(s) did not match a blueprint section`] : [])],
+    sources: summary.lines,
+  };
 }
