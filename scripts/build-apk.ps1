@@ -29,8 +29,14 @@ if ($LASTEXITCODE -ne 0) { throw 'expo prebuild failed' }
 Write-Host 'Building the release APK (first build takes several minutes)...'
 Push-Location (Join-Path $root 'android')
 try {
-  & .\gradlew.bat assembleRelease "-PreactNativeArchitectures=$Abis" --console=plain
-  if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed' }
+  # Gradle writes warnings to stderr. With output redirected, Windows PowerShell
+  # turns each stderr line into an error record, which 'Stop' would treat as
+  # fatal; the exit code is the real signal.
+  $ErrorActionPreference = 'Continue'
+  & .\gradlew.bat assembleRelease "-PreactNativeArchitectures=$Abis" --console=plain 2>&1 | Out-Host
+  $gradleExit = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  if ($gradleExit -ne 0) { throw 'Gradle build failed' }
 } finally {
   Pop-Location
 }
