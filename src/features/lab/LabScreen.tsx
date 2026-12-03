@@ -99,13 +99,16 @@ function savedEntry(s: SavedExperiment): CatalogueEntry | undefined {
 export function LabScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { contentWidth } = useLayout();
+  const { contentWidth, gutter } = useLayout();
+  // The real width inside the screen's padding, measured once laid out.
+  const [measured, setMeasured] = useState(0);
+  const width = measured || contentWidth - gutter * 2;
   const version = useLabVersion((s) => s.version);
   const { data } = useQuery(loadLab, [], [version]);
   const [selected, setSelected] = useState<string[]>([]);
 
-  const columns = contentWidth >= 1000 ? 3 : contentWidth >= 600 ? 2 : 1;
-  const cardWidth = (contentWidth - space[3] * (columns - 1)) / columns;
+  const columns = width >= 900 ? 3 : width >= 560 ? 2 : 1;
+  const cardWidth = Math.floor((width - space[3] * (columns - 1)) / columns);
   const saved = data?.saved ?? [];
   const selectedItems = selected.map((id) => saved.find((s) => s.id === id)).filter((s): s is SavedExperiment => s != null);
   const compareKind = selectedItems[0]?.kind;
@@ -135,7 +138,7 @@ export function LabScreen() {
 
   return (
     <Screen title="Lab" subtitle="Interactive models for maths, engineering and computer science. Predict first, then run.">
-      <View style={{ gap: space[8] }}>
+      <View style={{ gap: space[8] }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
         {stats && stats.total > 0 ? (
           <View style={{ gap: space[3] }}>
             <SectionHeader title="Predictions" detail={`${stats.total}`} />

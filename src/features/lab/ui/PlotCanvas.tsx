@@ -319,7 +319,8 @@ export function PlotCanvas({
               </View>
             </GestureDetector>
             <View style={{ height: X_LABEL_H, width: plotW }} pointerEvents="none">
-              {xTicks.map((t) => (
+              {/* The axis title sits at the right end, so ticks that would run into it are left out. */}
+              {xTicks.filter((t) => !xLabel || m.x(t) < plotW - 64).map((t) => (
                 <Text
                   key={`x${t}`}
                   variant="mono"
