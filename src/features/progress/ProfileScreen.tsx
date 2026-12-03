@@ -1,4 +1,5 @@
-import { Check, Lock, Minus, Plus, RotateCcw, Trophy, X } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { Check, Lock, Minus, Plus, Puzzle, RotateCcw, Trophy, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Divider, EmptyState, IconButton, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
@@ -44,6 +45,7 @@ async function loadProfile(now: number, weekStartsOn: 0 | 1) {
 }
 
 export function ProfileScreen() {
+  const router = useRouter();
   const { twoColumns } = useLayout();
   const settings = useSettingsStore((s) => s.settings);
   // Quests roll over at local midnight; minute resolution is enough.
@@ -59,7 +61,7 @@ export function ProfileScreen() {
   const title = data.prefs.title && titles.includes(data.prefs.title) ? data.prefs.title : rank.label;
 
   return (
-    <Screen title="Profile">
+    <Screen title="Profile" actions={<Button label="Challenges" icon={Puzzle} onPress={() => router.push('/challenges')} />}>
       <View style={{ gap: space[6] }}>
         <Card padded={false} style={styles.hero}>
           <Banner id={data.prefs.banner} />
