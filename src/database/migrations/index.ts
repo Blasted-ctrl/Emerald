@@ -11,6 +11,7 @@ import { migration010 } from './010_recall';
 import { migration011 } from './011_sources';
 import { migration012 } from './012_exam_center';
 import { migration013 } from './013_studio';
+import { migration014 } from './014_notes_extras';
 import { migration015 } from './015_formulas';
 import { migration016 } from './016_portfolio';
 
@@ -38,6 +39,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 11, name: 'sources, retrieval, job queue and suggestions', sql: migration011 },
   { version: 12, name: 'exam command center, syllabus import, blueprints and drills', sql: migration012 },
   { version: 13, name: 'studio outputs, audio questions and learner progress', sql: migration013 },
+  { version: 14, name: 'notes extras: page images, links, bookmarks, recently closed', sql: migration014 },
   { version: 15, name: 'formula and theorem library', sql: migration015 },
   { version: 16, name: 'portfolio', sql: migration016 },
 ];

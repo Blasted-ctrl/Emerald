@@ -58,11 +58,17 @@ Emerald: use Settings > Backup and restore > "Back up now" for a complete
   practice_exams.json      practice exams with questions, answer keys and attempts
   tutor/                   AI tutor conversations, one Markdown file each
   study-guides/            saved study guides as Markdown
+  notes/                   each notebook as Markdown: typed text, bookmarks as
+                           headings, pictures (in notes/assets/), links and
+                           the pages that link to it
+  graph/                   how notes, PDFs, web pages and concepts connect, as
+                           graph.json and graph.graphml (opens in Gephi or yEd)
 
 Dates are ISO 8601 in UTC. CSV files are UTF-8 and open in any spreadsheet app.
 
 Not included here:
-  - Handwritten notebooks: open a notebook and use Export to save it as a PDF.
+  - Handwriting in notebooks: open a notebook and use Export to save it as a
+    PDF (the Markdown in notes/ only counts strokes).
   - Imported PDFs and their annotations: export an annotated PDF from the
     document, or make a .emerald backup, which contains the original files.
   - Handwritten exam answers appear as "[handwritten answer]".

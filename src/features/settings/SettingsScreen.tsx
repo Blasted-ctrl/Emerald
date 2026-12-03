@@ -335,7 +335,34 @@ function InkSection() {
           />
         </View>
       </Row>
+      <Divider />
+      <Row label="Scribble to erase" detail="Scribbling back and forth over writing erases it">
+        <OnOff label="Scribble to erase" value={ink.scribbleErase} onChange={(v) => ink.set({ scribbleErase: v })} />
+      </Row>
+      <Divider />
+      <Row
+        label="Hold to straighten"
+        detail="Pause at the end of a stroke to turn it into a straight line, rectangle, triangle or ellipse"
+      >
+        <OnOff label="Hold to straighten" value={ink.shapeHold} onChange={(v) => ink.set({ shapeHold: v })} />
+      </Row>
     </Card>
+  );
+}
+
+function OnOff({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ width: 160 }}>
+      <SegmentedControl<'off' | 'on'>
+        accessibilityLabel={label}
+        value={value ? 'on' : 'off'}
+        onChange={(v) => onChange(v === 'on')}
+        options={[
+          { value: 'off', label: 'Off' },
+          { value: 'on', label: 'On' },
+        ]}
+      />
+    </View>
   );
 }
 

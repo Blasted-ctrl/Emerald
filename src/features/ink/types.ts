@@ -45,6 +45,27 @@ export type TextElement = {
   z: number;
 };
 
+/**
+ * A picture placed on a notebook page. `file` is relative to the app's
+ * document directory. (x, y, width, height) is the unrotated box; `rotation`
+ * (radians, clockwise on screen) turns it about its centre. Images sit under
+ * the ink so handwriting stays readable on top of them.
+ */
+export type ImageElement = {
+  id: string;
+  kind: 'image';
+  file: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  z: number;
+};
+
+/** A favourite pen: one tap restores the tool, colour and width. */
+export type PenPreset = { id: string; tool: InkTool; color: string; width: number };
+
 export type PaperTemplate =
   | 'blank'
   | 'lined'

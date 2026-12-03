@@ -19,6 +19,7 @@ import { installPreviewSeed } from '@/dev/previewSeed';
 import { studioRepo } from '@/database/repositories/studio';
 import { suggestionsRepo } from '@/database/repositories/suggestions';
 import { tutorRepo } from '@/database/repositories/tutor';
+import { AutoBackupSync } from '@/features/backup/AutoBackupSync';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { ProgressSync } from '@/features/progress/ProgressSync';
@@ -112,6 +113,7 @@ export default function RootLayout() {
               <FocusTicker />
               <RemindersSync />
               <ProgressSync />
+              <AutoBackupSync />
               <KeyboardShortcuts />
               <OverlayHost />
             </>

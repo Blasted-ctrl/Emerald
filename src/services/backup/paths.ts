@@ -9,7 +9,7 @@
  */
 
 /** Top-level folders under the document directory that hold app files (as opposed to the database or backups). */
-export const KNOWN_FILE_FOLDERS = ['documents', 'flashcard-images'] as const;
+export const KNOWN_FILE_FOLDERS = ['documents', 'flashcard-images', 'notebook-images'] as const;
 
 /** Top-level names that backup and restore must never treat as user files. */
 export const RESERVED_TOP_LEVEL = ['SQLite', 'backups', '.emerald-restore', '.emerald-work'] as const;

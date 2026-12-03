@@ -73,6 +73,7 @@ import { FolderTile, ItemCard, ItemRow, TrashedFolderRow } from './ItemViews';
 import { LibraryChips, LibraryRail, RAIL_WIDTH, viewKey } from './LibraryRail';
 import { anchorAt, editTags, LibraryOverlayHost, MenuButton, openMenu, openPrompt, pickFolder, type MenuEntry } from './overlays';
 import { useLibraryPrefs } from './prefsStore';
+import { RecentlyClosed } from './RecentlyClosed';
 
 const GAP = space[3];
 /** Content width from which the filter rail sits beside the notes instead of above them. */
@@ -526,7 +527,7 @@ export function NotesLibraryScreen() {
 
   // ---- list header and empty states
 
-  const listHeader =
+  const folderHeader =
     (currentFolder && subfolders.length) || (inTrash && visibleTrashedFolders.length) ? (
       <View style={{ paddingHorizontal: layoutMode === 'grid' ? GAP / 2 : 0, paddingBottom: space[3] }}>
         {currentFolder && subfolders.length ? (
@@ -543,6 +544,15 @@ export function NotesLibraryScreen() {
           : null}
       </View>
     ) : null;
+  const listHeader =
+    view.type === 'recent' && !query ? (
+      <View style={{ paddingHorizontal: layoutMode === 'grid' ? GAP / 2 : 0 }}>
+        <RecentlyClosed />
+        {folderHeader}
+      </View>
+    ) : (
+      folderHeader
+    );
 
   const empty = (() => {
     if (items.error && !items.data) {

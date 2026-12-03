@@ -5,6 +5,7 @@ import { settingsRepo } from '@/database/repositories/settings';
 import type { SqlDatabase } from '@/database/types';
 
 import { buildDataExport } from './dataExport';
+import { buildNotesExport } from './notesExport';
 import { findFileReferences, integrityProblem, remapFileRoots, stripSecrets, tableCounts } from './dbScan';
 import {
   assertChecksum,
@@ -32,12 +33,12 @@ const SAFETY_KEEP = 2;
 const RESTORE_AREA = '.emerald-restore/';
 const JOURNAL = 'journal.json';
 
-const STORED_EXTENSIONS = /\.(pdf|jpe?g|png|webp|gif|heic|heif|mp4|m4a|mp3|zip|emerald)$/i;
+export const STORED_EXTENSIONS = /\.(pdf|jpe?g|png|webp|gif|heic|heif|mp4|m4a|mp3|zip|emerald)$/i;
 
 let busy: string | null = null;
 
 /** Runs one backup/restore/export at a time; a second request fails fast instead of interleaving. */
-async function exclusive<T>(what: string, task: () => Promise<T>): Promise<T> {
+export async function exclusive<T>(what: string, task: () => Promise<T>): Promise<T> {
   if (busy) throw new Error(`Please wait: ${busy} is still running.`);
   busy = what;
   try {
@@ -47,7 +48,7 @@ async function exclusive<T>(what: string, task: () => Promise<T>): Promise<T> {
   }
 }
 
-function reporter(onProgress?: ProgressHandler) {
+export function reporter(onProgress?: ProgressHandler) {
   return (step: ProgressStep, message: string, fraction?: number) => onProgress?.({ step, message, fraction });
 }
 
@@ -57,7 +58,7 @@ function ensureSpace(fs: BackupFileSystem, needed: number, what: string): void {
     throw new Error(`Not enough free space to ${what}: it needs about ${formatBytes(needed)}, and ${formatBytes(free)} is free.`);
 }
 
-function stamp(ms: number): string {
+export function stamp(ms: number): string {
   return new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
 }
 
@@ -65,7 +66,7 @@ export function backupFileName(ms: number): string {
   return `Emerald backup ${stamp(ms).slice(0, 16)}.emerald`;
 }
 
-async function writeText(fs: BackupFileSystem, uri: string, text: string): Promise<void> {
+export async function writeText(fs: BackupFileSystem, uri: string, text: string): Promise<void> {
   const sink = fs.openWrite(uri);
   try {
     await sink.write(strToU8(text));
@@ -74,7 +75,7 @@ async function writeText(fs: BackupFileSystem, uri: string, text: string): Promi
   }
 }
 
-async function readText(fs: BackupFileSystem, uri: string): Promise<string> {
+export async function readText(fs: BackupFileSystem, uri: string): Promise<string> {
   const src = fs.openRead(uri);
   try {
     return strFromU8(await src.read(0, src.size));
@@ -511,7 +512,17 @@ export function writeDataExport(
     const report = reporter(onProgress);
     report('export', 'Collecting your data…');
     const files = await buildDataExport(db, now);
-    const folder = `Emerald export ${stamp(now).slice(0, 10)}/`;
+    const notes = await buildNotesExport(db);
+    files.push(...notes.files);
+    const root = folderUri(fs.documentRoot);
+    // Pictures from notebook pages, copied next to the Markdown that shows them.
+    const assets: ZipInput[] = [];
+    for (const a of notes.assets) {
+      const uri = resolveRelative(root, a.source);
+      const size = fs.size(uri);
+      if (size == null) continue;
+      assets.push({ name: folder(now) + a.name, size, open: () => fs.openRead(uri), compress: !STORED_EXTENSIONS.test(a.name) });
+    }
     const partial = `${destUri}.partial`;
     fs.remove(partial);
     const sink = fs.openWrite(partial);
@@ -519,7 +530,7 @@ export function writeDataExport(
     try {
       bytes = await writeZip(
         sink,
-        files.map((f) => ({ name: folder + f.name, bytes: strToU8(f.text), compress: true })),
+        [...files.map((f): ZipInput => ({ name: folder(now) + f.name, bytes: strToU8(f.text), compress: true })), ...assets],
         { mtime: now, onProgress: (d, t) => report('export', 'Writing the export…', t ? d / t : 1) },
       );
     } catch (e) {
@@ -530,6 +541,10 @@ export function writeDataExport(
     sink.close();
     fs.remove(destUri);
     await fs.move(partial, destUri);
-    return { uri: destUri, files: files.length, bytes };
+    return { uri: destUri, files: files.length + assets.length, bytes };
   });
+}
+
+function folder(now: number): string {
+  return `Emerald export ${stamp(now).slice(0, 10)}/`;
 }
