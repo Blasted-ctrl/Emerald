@@ -14,7 +14,8 @@ export type SearchKind =
   | 'document'
   | 'flashcard'
   | 'conversation'
-  | 'concept';
+  | 'concept'
+  | 'formula';
 
 export type SearchResult = {
   kind: SearchKind;
@@ -113,6 +114,13 @@ export async function searchAll(db: SqlDatabase, rawQuery: string): Promise<Sear
       FROM concepts k LEFT JOIN courses co ON co.id = k.course_id
       LEFT JOIN mastery_cache mc ON mc.concept_id = k.id
       WHERE k.name LIKE ?1 ${esc} OR k.description LIKE ?1 ${esc} OR k.domain LIKE ?1 ${esc}
+      LIMIT ${PER_KIND_LIMIT}
+    )
+    UNION ALL SELECT * FROM (
+      SELECT 'formula', fm.id, fm.name, NULLIF(TRIM(fm.domain || CASE WHEN fm.domain != '' AND co.name IS NOT NULL THEN ' · ' ELSE '' END || COALESCE(co.name, '')), ''),
+             co.id, co.color, NULL
+      FROM formulas fm LEFT JOIN courses co ON co.id = fm.course_id
+      WHERE fm.name LIKE ?1 ${esc} OR fm.purpose LIKE ?1 ${esc} OR fm.domain LIKE ?1 ${esc} OR fm.expression LIKE ?1 ${esc}
       LIMIT ${PER_KIND_LIMIT}
     )`;
 

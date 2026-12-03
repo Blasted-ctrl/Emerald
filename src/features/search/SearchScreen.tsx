@@ -10,6 +10,7 @@ import {
   Network,
   NotebookPen,
   Search,
+  Sigma,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -39,9 +40,10 @@ const KIND_META: Record<SearchKind, { label: string; icon: LucideIcon }> = {
   flashcard: { label: 'Flashcards', icon: Layers },
   conversation: { label: 'Tutor conversations', icon: MessageSquare },
   concept: { label: 'Concepts', icon: Network },
+  formula: { label: 'Formulas', icon: Sigma },
 };
 
-const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'folder', 'notebook', 'document', 'flashcard', 'conversation', 'concept'];
+const ORDER: SearchKind[] = ['course', 'assignment', 'exam', 'folder', 'notebook', 'document', 'flashcard', 'conversation', 'concept', 'formula'];
 
 export function SearchScreen() {
   const { colors } = useTheme();
@@ -101,6 +103,9 @@ export function SearchScreen() {
           break;
         case 'concept':
           router.navigate({ pathname: '/knowledge', params: { concept: r.id } });
+          break;
+        case 'formula':
+          router.navigate({ pathname: '/formulas', params: { id: r.id } });
           break;
       }
     });
@@ -168,7 +173,7 @@ export function SearchScreen() {
         {actions}
         {query.trim().length < 2 ? (
           <Text variant="small" tone="muted" style={styles.hint}>
-            Type at least two characters. Searches course names and codes, professors, assignments, exams, notebook and document titles, flashcards, tutor conversations and concepts.
+            Type at least two characters. Searches course names and codes, professors, assignments, exams, notebook and document titles, flashcards, tutor conversations, concepts and formulas.
           </Text>
         ) : !searching && grouped.length === 0 ? (
           commands.length ? null : (
