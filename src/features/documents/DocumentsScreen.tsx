@@ -6,10 +6,11 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, CourseTab, Divider, EmptyState, Meta, PressableScale, Screen, Text } from '@/components/ui';
 import { db } from '@/database/client';
 import { documentsRepo, type DocumentSummary } from '@/database/repositories/documents';
+import { notesLibraryRepo } from '@/database/repositories/notesLibrary';
 import { useQuery } from '@/hooks/useQuery';
 import { importPdfs, pdfSupported } from '@/services/documents';
 import { mutate } from '@/stores/dataStore';
-import { showError, showToast } from '@/stores/overlayStore';
+import { confirm, showError, showToast } from '@/stores/overlayStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { iconSize, iconStroke, radius, space } from '@/theme/tokens';
 import { format } from '@/utils/date';
@@ -20,15 +21,47 @@ export function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function useImportPdfs(courseId: string | null) {
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Imports one or more PDFs into a course and/or folder. Files already in
+ * Emerald (same content) are not added twice: a single duplicate offers to
+ * open the stored copy, restoring it from the trash if needed.
+ */
+export function useImportPdfs(courseId: string | null, folderId: string | null = null) {
   const router = useRouter();
   const [importing, setImporting] = useState(false);
   const run = async () => {
     setImporting(true);
     try {
-      const ids = await mutate(['documents'], () => importPdfs(courseId));
-      if (ids.length === 1) router.push(`/document/${ids[0]}`);
-      else if (ids.length > 1) showToast({ message: `Imported ${ids.length} documents` });
+      const report = await mutate(['documents', 'notebooks'], () => importPdfs({ courseId, folderId }));
+      const { imported, duplicates, failed } = report;
+      if (imported.length === 1 && !duplicates.length && !failed.length) {
+        router.push(`/document/${imported[0]}`);
+        return;
+      }
+      if (duplicates.length === 1 && !imported.length && !failed.length) {
+        const { fileName, existing } = duplicates[0]!;
+        const inTrash = existing.deletedAt != null;
+        const ok = await confirm({
+          title: 'Already in Emerald',
+          message: `${fileName} is already stored as ${existing.title}${inTrash ? ', which is in the trash' : ''}. Nothing was added.`,
+          confirmLabel: inTrash ? 'Restore and open' : 'Open it',
+          cancelLabel: 'Close',
+        });
+        if (!ok) return;
+        if (inTrash) await mutate(['documents', 'notebooks'], () => notesLibraryRepo.restore(db(), [{ kind: 'document', id: existing.id }]));
+        router.push(`/document/${existing.id}`);
+        return;
+      }
+      const parts = [
+        imported.length ? `Imported ${plural(imported.length, 'PDF')}` : null,
+        duplicates.length ? `skipped ${plural(duplicates.length, 'file')} already in Emerald` : null,
+        failed.length ? `${plural(failed.length, 'file')} failed: ${failed[0]!.message}` : null,
+      ].filter(Boolean);
+      if (!parts.length) return;
+      const message = parts.join(', ');
+      showToast({ message: message[0]!.toUpperCase() + message.slice(1), tone: failed.length ? 'danger' : 'default' });
     } catch (e) {
       showError(e, 'Import failed');
     } finally {

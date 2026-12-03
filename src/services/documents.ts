@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { db } from '@/database/client';
-import { documentsRepo, type DocumentSummary } from '@/database/repositories/documents';
+import { documentsRepo, type DocumentSummary, type DuplicateMatch } from '@/database/repositories/documents';
 import type { ID } from '@/types/models';
 import { createId } from '@/utils/id';
 
@@ -31,19 +31,51 @@ function pageCacheDir(documentId: ID): Directory {
   return dir;
 }
 
+export type ImportTarget = { courseId?: ID | null; folderId?: ID | null };
+
+export type ImportReport = {
+  imported: ID[];
+  /** Files already in Emerald (same SHA-256); nothing was added for them. */
+  duplicates: { fileName: string; existing: DuplicateMatch }[];
+  failed: { fileName: string; message: string }[];
+};
+
+async function sha256(file: File): Promise<string> {
+  return (await file.digest('SHA-256')).toLowerCase();
+}
+
+/**
+ * Looks for a stored PDF with the same content. Documents imported before
+ * hashing are hashed here, lazily, and only when their size matches.
+ */
+async function findDuplicate(hash: string, sizeBytes: number): Promise<DuplicateMatch | null> {
+  for (const old of await documentsRepo.listUnhashed(db(), sizeBytes)) {
+    const f = new File(Paths.document, old.filePath);
+    if (!f.exists) continue;
+    try {
+      await documentsRepo.setHash(db(), old.id, await sha256(f));
+    } catch {
+      // An unreadable old file just cannot be matched.
+    }
+  }
+  return documentsRepo.findByHash(db(), hash);
+}
+
 /**
  * Lets the user pick one or more PDFs, copies them into Emerald's storage
- * (the originals are never modified) and records them. Returns the new ids.
+ * (the originals are never modified) and records them. A file whose exact
+ * content is already stored is skipped and reported as a duplicate. One bad
+ * file does not stop the rest of the batch.
  */
-export async function importPdfs(courseId: ID | null): Promise<ID[]> {
+export async function importPdfs(target: ImportTarget = {}): Promise<ImportReport> {
   if (!EmeraldPdf) throw new Error('PDF import needs the Emerald Android app');
+  const report: ImportReport = { imported: [], duplicates: [], failed: [] };
   const result = await DocumentPicker.getDocumentAsync({
     type: 'application/pdf',
     multiple: true,
     copyToCacheDirectory: true,
   });
-  if (result.canceled) return [];
-  const ids: ID[] = [];
+  if (result.canceled) return report;
   for (const asset of result.assets) {
     const id = createId();
     const fileName = asset.name || `${id}.pdf`;
@@ -52,6 +84,14 @@ export async function importPdfs(courseId: ID | null): Promise<ID[]> {
       // copy() is asynchronous in SDK 58: wait for it before reading the file.
       await new File(asset.uri).copy(dest);
       if (!dest.exists) throw new Error(`Could not copy ${fileName} into Emerald`);
+      const sizeBytes = dest.size ?? asset.size ?? 0;
+      const hash = await sha256(dest);
+      const existing = await findDuplicate(hash, sizeBytes);
+      if (existing) {
+        dest.delete();
+        report.duplicates.push({ fileName, existing });
+        continue;
+      }
       const info = await EmeraldPdf.getInfo(dest.uri);
       if (!info.pageCount) throw new Error(`${fileName} has no pages`);
       await documentsRepo.create(db(), {
@@ -60,26 +100,36 @@ export async function importPdfs(courseId: ID | null): Promise<ID[]> {
         fileName,
         filePath: `${DOCS_DIR}/${id}.pdf`,
         mimeType: 'application/pdf',
-        sizeBytes: dest.size ?? asset.size ?? 0,
+        sizeBytes,
         pageSizes: info.pages,
-        courseId,
+        courseId: target.courseId ?? null,
+        folderId: target.folderId ?? null,
+        contentHash: hash,
       });
-      ids.push(id);
+      report.imported.push(id);
     } catch (e) {
       if (dest.exists) dest.delete();
-      throw e;
+      report.failed.push({ fileName, message: e instanceof Error ? e.message : String(e) });
     }
   }
-  return ids;
+  return report;
 }
 
-/** Deletes the record (annotations and bookmarks cascade), the stored PDF and cached page images. */
-export async function deleteDocument(doc: DocumentSummary): Promise<void> {
-  await documentsRepo.remove(db(), doc.id);
-  const file = new File(Paths.document, doc.filePath);
-  if (file.exists) file.delete();
-  const cache = new Directory(Paths.cache, 'pdf-pages', doc.id);
-  if (cache.exists) cache.delete();
+/**
+ * Removes stored PDFs and their cached page images from disk. Call only
+ * after their database rows were permanently deleted.
+ */
+export function removeDocumentFiles(docs: readonly Pick<DocumentSummary, 'id' | 'filePath'>[]): void {
+  for (const doc of docs) {
+    try {
+      const file = new File(Paths.document, doc.filePath);
+      if (file.exists) file.delete();
+      const cache = new Directory(Paths.cache, 'pdf-pages', doc.id);
+      if (cache.exists) cache.delete();
+    } catch {
+      // A file that cannot be removed now is only wasted space; the record is gone.
+    }
+  }
 }
 
 /** Renders (or reuses a cached render of) a page as an image file URI. */

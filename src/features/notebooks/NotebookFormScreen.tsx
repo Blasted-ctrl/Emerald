@@ -10,15 +10,15 @@ import { CoursePicker } from '@/features/courses/CoursePicker';
 import { useQuery } from '@/hooks/useQuery';
 import { mutate } from '@/stores/dataStore';
 import { useInkSettings } from '@/stores/inkSettingsStore';
-import { confirm } from '@/stores/overlayStore';
 import { space } from '@/theme/tokens';
 import type { Course } from '@/types/models';
 
 import { PAPER_TEMPLATES, type PaperTemplate } from '../ink/types';
+import { trashItems } from './library/actions';
 import { PagePreview } from './PaperPreview';
 
 export function NotebookFormScreen() {
-  const { id, courseId } = useLocalSearchParams<{ id?: string; courseId?: string }>();
+  const { id, courseId, folderId } = useLocalSearchParams<{ id?: string; courseId?: string; folderId?: string }>();
   const courses = useQuery(() => coursesRepo.list(db()), ['courses']);
   const existing = useQuery(async () => (id ? notebooksRepo.get(db(), id) : null), [], [id]);
   if (courses.loading || existing.loading) return null;
@@ -29,10 +29,21 @@ export function NotebookFormScreen() {
       </FormSheet>
     );
   }
-  return <NotebookForm key={id ?? 'new'} courses={courses.data ?? []} initial={existing.data ?? null} presetCourseId={courseId ?? null} />;
+  return <NotebookForm key={id ?? 'new'} courses={courses.data ?? []} initial={existing.data ?? null} presetCourseId={courseId ?? null} folderId={folderId ?? null} />;
 }
 
-function NotebookForm({ courses, initial, presetCourseId }: { courses: Course[]; initial: NotebookSummary | null; presetCourseId: string | null }) {
+function NotebookForm({
+  courses,
+  initial,
+  presetCourseId,
+  folderId,
+}: {
+  courses: Course[];
+  initial: NotebookSummary | null;
+  presetCourseId: string | null;
+  /** Folder a new notebook is filed in (when created from inside a folder). */
+  folderId: string | null;
+}) {
   const defaultPaper = useInkSettings((s) => s.defaultPaper);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [courseId, setCourseId] = useState<string | null>(initial?.courseId ?? presetCourseId);
@@ -51,7 +62,7 @@ function NotebookForm({ courses, initial, presetCourseId }: { courses: Course[];
       await mutate(['notebooks'], () => notebooksRepo.update(db(), initial.id, input));
       return;
     }
-    const id = await mutate(['notebooks'], () => notebooksRepo.create(db(), input));
+    const id = await mutate(['notebooks'], () => notebooksRepo.create(db(), { ...input, folderId }));
     // Replace the form with the new notebook so Back returns to the list.
     return `/notebook/${id}`;
   };
@@ -63,23 +74,9 @@ function NotebookForm({ courses, initial, presetCourseId }: { courses: Course[];
       onSave={save}
       canSave={title.trim().length > 0}
       dirty={dirty}
-      onDelete={
-        initial
-          ? async () => {
-              const strokes = await notebooksRepo.strokeCount(db(), initial.id);
-              const ok = await confirm({
-                title: `Delete ${initial.title}?`,
-                message: 'The notebook and everything written in it will be permanently deleted.',
-                details: [`${initial.pageCount} page${initial.pageCount === 1 ? '' : 's'}, ${strokes} stroke${strokes === 1 ? '' : 's'}`],
-                confirmLabel: 'Delete notebook',
-                destructive: true,
-              });
-              if (!ok) return false;
-              await mutate(['notebooks'], () => notebooksRepo.remove(db(), initial.id));
-              return true;
-            }
-          : undefined
-      }
+      deleteLabel="Move to trash"
+      // Reversible: the toast offers Undo, and the trash in Notes can restore it later.
+      onDelete={initial ? () => trashItems([{ kind: 'notebook', id: initial.id }]) : undefined}
       afterDeleteHref="/notebooks"
     >
       <TextField label="Title" required value={title} onChangeText={touch(setTitle)} placeholder="Lecture 12: Laplace transforms" autoFocus={!initial} />

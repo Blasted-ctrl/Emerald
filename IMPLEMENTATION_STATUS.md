@@ -63,13 +63,13 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.6 | Nested coloured folders with counts and breadcrumb | ⬜ | |
-| 2.7 | All / recent / favourites / tags / search filters | ⬜ | |
-| 2.8 | Grid/list views, density, sort | ⬜ | |
-| 2.9 | Bulk select: move, duplicate, rename, trash | ⬜ | |
-| 2.10 | Trash with restore and explicit permanent delete | ⬜ | |
-| 2.11 | Cached real thumbnails; virtualised lists for hundreds of notes | 🟡 | Paper previews exist; ink thumbnails are not cached yet |
-| 2.12 | Bulk PDF/image import with hash deduplication | ⬜ | |
+| 2.6 | Nested coloured folders with counts and breadcrumb | ✅ | Migration 5 (`folders`). Recursive counts exclude the trash; moves refuse cycles; create, rename, recolour, move, trash. Not yet looked at in the preview or on the tablet |
+| 2.7 | All / recent / favourites / tags / search filters | ✅ | Notes library rail (chips on narrow screens); search filters the open view by title, PDF file name and tag. Global search skips the trash and finds folders |
+| 2.8 | Grid/list views, density, sort | ✅ | Grid or list, comfortable or compact, sort by opened, edited, name or created; kept between launches |
+| 2.9 | Bulk select: move, duplicate, rename, trash | ✅ | Long press or Select. Move, duplicate (notebooks), favourite, tags, trash; rename when one item is selected. In the trash: restore, delete permanently |
+| 2.10 | Trash with restore and explicit permanent delete | ✅ | Every user delete moves to the trash with Undo. Folders go with their contents and come back together. Permanent delete only from the trash, behind a "cannot be undone" dialog; it removes the stored PDFs |
+| 2.11 | Cached real thumbnails; virtualised lists for hundreds of notes | 🟡 | First-page ink thumbnails (LRU cache keyed by page change) and rendered PDF first pages (disk page cache); FlashList. Not profiled with hundreds of notes on the tablet |
+| 2.12 | Bulk PDF/image import with hash deduplication | 🟡 | Multi-file PDF import from Notes into the open folder; SHA-256 of the original, duplicates skipped with an offer to open (or restore) the stored copy; older imports hashed lazily by size. Image import not done |
 | 2.13 | Images on notebook pages | ⬜ | |
 | 2.14 | Lasso rotate and duplicate; pen presets | 🟡 | Move, resize and recolour exist |
 | 2.15 | Ask Emerald on a selection, page, notebook or folder, shown in a separate suggestion layer that never overwrites ink | ⬜ | |

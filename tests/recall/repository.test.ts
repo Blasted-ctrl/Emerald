@@ -46,4 +46,11 @@ describe('recallRepo', () => {
     await db.runAsync('DELETE FROM notebooks WHERE id = ?', [notebookId]);
     expect(await recallRepo.forNotebook(db, notebookId)).toEqual([]);
   });
+
+  it('leaves trashed notebooks out of the due list', async () => {
+    const { db, notebookId, pageId } = await setup();
+    await recallRepo.create(db, { notebookId, pageId, x: 0, y: 0, width: 50, height: 50 }, NOW);
+    await db.runAsync('UPDATE notebooks SET deleted_at = ? WHERE id = ?', [NOW, notebookId]);
+    expect(await recallRepo.dueByNotebook(db, NOW)).toEqual([]);
+  });
 });

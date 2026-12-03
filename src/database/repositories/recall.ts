@@ -120,7 +120,7 @@ export const recallRepo = {
          JOIN notebooks n ON n.id = r.notebook_id
          JOIN notebook_pages p ON p.id = r.page_id
          LEFT JOIN courses c ON c.id = n.course_id
-        WHERE r.due_at <= ?
+        WHERE r.due_at <= ? AND n.deleted_at IS NULL
         GROUP BY r.notebook_id ORDER BY due DESC`,
       [now],
     );

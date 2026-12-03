@@ -42,6 +42,8 @@ export type FormSheetProps = {
   onDelete?: () => Promise<boolean>;
   /** Where to go after a delete (default: back). Use when the previous screen showed the deleted item. */
   afterDeleteHref?: string;
+  /** Label of the delete action, e.g. "Move to trash" when the delete can be undone. */
+  deleteLabel?: string;
 };
 
 /**
@@ -58,6 +60,7 @@ export function FormSheet({
   footerStart,
   onDelete,
   afterDeleteHref,
+  deleteLabel = 'Delete',
 }: FormSheetProps) {
   const { colors } = useTheme();
   const { isTablet, height } = useLayout();
@@ -141,7 +144,7 @@ export function FormSheet({
         ]}
       >
         <View style={styles.footerStart}>
-          {onDelete ? <Button label="Delete" variant="danger" onPress={remove} /> : null}
+          {onDelete ? <Button label={deleteLabel} variant="danger" onPress={remove} /> : null}
           {footerStart}
         </View>
         <Button label="Cancel" variant="ghost" onPress={close} />

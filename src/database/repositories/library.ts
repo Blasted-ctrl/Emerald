@@ -22,12 +22,12 @@ export const libraryRepo = {
          SELECT 'notebook' AS kind, n.id, n.title, n.last_opened_at AS openedAt,
                 c.name AS courseName, c.color AS courseColor
          FROM notebooks n LEFT JOIN courses c ON c.id = n.course_id
-         WHERE n.last_opened_at IS NOT NULL AND n.archived_at IS NULL
+         WHERE n.last_opened_at IS NOT NULL AND n.archived_at IS NULL AND n.deleted_at IS NULL
          UNION ALL
          SELECT 'document' AS kind, d.id, d.title, d.last_opened_at AS openedAt,
                 c.name AS courseName, c.color AS courseColor
          FROM documents d LEFT JOIN courses c ON c.id = d.course_id
-         WHERE d.last_opened_at IS NOT NULL
+         WHERE d.last_opened_at IS NOT NULL AND d.deleted_at IS NULL
        ) ORDER BY openedAt DESC LIMIT ?`,
       [limit],
     );
@@ -47,8 +47,8 @@ export const libraryRepo = {
       conversations: number;
     }>(
       `SELECT
-        (SELECT COUNT(*) FROM notebooks WHERE archived_at IS NULL) AS notebooks,
-        (SELECT COUNT(*) FROM documents) AS documents,
+        (SELECT COUNT(*) FROM notebooks WHERE archived_at IS NULL AND deleted_at IS NULL) AS notebooks,
+        (SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL) AS documents,
         (SELECT COUNT(*) FROM flashcards) AS cards,
         (SELECT COUNT(*) FROM practice_exams) AS practiceExams,
         (SELECT COUNT(*) FROM ai_conversations) AS conversations`,
@@ -65,8 +65,8 @@ export const libraryRepo = {
       conversations: number;
     }>(
       `SELECT
-        (SELECT COUNT(*) FROM notebooks WHERE course_id = ?1 AND archived_at IS NULL) AS notebooks,
-        (SELECT COUNT(*) FROM documents WHERE course_id = ?1) AS documents,
+        (SELECT COUNT(*) FROM notebooks WHERE course_id = ?1 AND archived_at IS NULL AND deleted_at IS NULL) AS notebooks,
+        (SELECT COUNT(*) FROM documents WHERE course_id = ?1 AND deleted_at IS NULL) AS documents,
         (SELECT COUNT(*) FROM flashcard_decks WHERE course_id = ?1) AS decks,
         (SELECT COUNT(*) FROM practice_exams WHERE course_id = ?1) AS practiceExams,
         (SELECT COUNT(*) FROM ai_conversations WHERE course_id = ?1) AS conversations`,

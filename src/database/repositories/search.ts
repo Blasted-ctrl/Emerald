@@ -4,6 +4,7 @@ export type SearchKind =
   | 'course'
   | 'assignment'
   | 'exam'
+  | 'folder'
   | 'notebook'
   | 'document'
   | 'flashcard'
@@ -59,15 +60,27 @@ export async function searchAll(db: SqlDatabase, rawQuery: string): Promise<Sear
       LIMIT ${PER_KIND_LIMIT}
     )
     UNION ALL SELECT * FROM (
-      SELECT 'notebook', n.id, n.title, c.name, c.id, c.color, NULL
-      FROM notebooks n LEFT JOIN courses c ON c.id = n.course_id
-      WHERE n.archived_at IS NULL AND n.title LIKE ?1 ${esc}
+      SELECT 'folder', f.id, f.name, p.name, NULL, f.color, NULL
+      FROM folders f LEFT JOIN folders p ON p.id = f.parent_id
+      WHERE f.deleted_at IS NULL AND f.name LIKE ?1 ${esc}
       LIMIT ${PER_KIND_LIMIT}
     )
     UNION ALL SELECT * FROM (
-      SELECT 'document', d.id, d.title, c.name, c.id, c.color, NULL
-      FROM documents d LEFT JOIN courses c ON c.id = d.course_id
-      WHERE d.title LIKE ?1 ${esc} OR d.file_name LIKE ?1 ${esc}
+      SELECT 'notebook', n.id, n.title, COALESCE(c.name, fo.name), c.id, COALESCE(c.color, fo.color), NULL
+      FROM notebooks n LEFT JOIN courses c ON c.id = n.course_id LEFT JOIN folders fo ON fo.id = n.folder_id
+      WHERE n.archived_at IS NULL AND n.deleted_at IS NULL
+        AND (n.title LIKE ?1 ${esc} OR fo.name LIKE ?1 ${esc}
+          OR EXISTS (SELECT 1 FROM notebook_tags nt JOIN tags t ON t.id = nt.tag_id
+                     WHERE nt.notebook_id = n.id AND t.name LIKE ?1 ${esc}))
+      LIMIT ${PER_KIND_LIMIT}
+    )
+    UNION ALL SELECT * FROM (
+      SELECT 'document', d.id, d.title, COALESCE(c.name, fo.name), c.id, COALESCE(c.color, fo.color), NULL
+      FROM documents d LEFT JOIN courses c ON c.id = d.course_id LEFT JOIN folders fo ON fo.id = d.folder_id
+      WHERE d.deleted_at IS NULL
+        AND (d.title LIKE ?1 ${esc} OR d.file_name LIKE ?1 ${esc} OR fo.name LIKE ?1 ${esc}
+          OR EXISTS (SELECT 1 FROM document_tags dt JOIN tags t ON t.id = dt.tag_id
+                     WHERE dt.document_id = d.id AND t.name LIKE ?1 ${esc}))
       LIMIT ${PER_KIND_LIMIT}
     )
     UNION ALL SELECT * FROM (

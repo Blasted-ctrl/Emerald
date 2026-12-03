@@ -6,10 +6,9 @@ import { db } from '@/database/client';
 import { coursesRepo } from '@/database/repositories/courses';
 import { documentsRepo, type DocumentSummary } from '@/database/repositories/documents';
 import { CoursePicker } from '@/features/courses/CoursePicker';
+import { trashItems } from '@/features/notebooks/library/actions';
 import { useQuery } from '@/hooks/useQuery';
-import { deleteDocument } from '@/services/documents';
 import { mutate } from '@/stores/dataStore';
-import { confirm } from '@/stores/overlayStore';
 import type { Course } from '@/types/models';
 
 import { formatBytes } from './DocumentsScreen';
@@ -39,19 +38,10 @@ function DocumentForm({ doc, courses }: { doc: DocumentSummary; courses: Course[
       onSave={() => mutate(['documents'], () => documentsRepo.update(db(), doc.id, { title, courseId }))}
       canSave={title.trim().length > 0}
       dirty={dirty}
-      onDelete={async () => {
-        const ok = await confirm({
-          title: `Delete ${doc.title}?`,
-          message: 'The PDF stored in Emerald and all of its annotations and bookmarks will be permanently deleted. The original file you imported from is not affected.',
-          details: [`${doc.pageCount} pages, ${doc.annotatedPages} annotated`],
-          confirmLabel: 'Delete document',
-          destructive: true,
-        });
-        if (!ok) return false;
-        await mutate(['documents'], () => deleteDocument(doc));
-        return true;
-      }}
-      afterDeleteHref="/documents"
+      deleteLabel="Move to trash"
+      // Reversible: the toast offers Undo, and the trash in Notes can restore it later.
+      onDelete={() => trashItems([{ kind: 'document', id: doc.id }])}
+      afterDeleteHref="/notebooks"
     >
       <TextField
         label="Title"
