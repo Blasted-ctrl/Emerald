@@ -158,7 +158,12 @@ export function FormulasScreen() {
       title="Formulas"
       subtitle={all.data?.length ? `${all.data.length} entries` : undefined}
       scroll={false}
-      actions={<Button label="New formula" variant="primary" icon={Plus} onPress={() => router.push('/formula-form')} />}
+      actions={
+        <View style={styles.headActions}>
+          <Button label="Check my maths" onPress={() => router.push('/verify')} />
+          <Button label="New formula" variant="primary" icon={Plus} onPress={() => router.push('/formula-form')} />
+        </View>
+      }
       toolbar={
         all.data?.length ? (
           <View style={styles.toolbar}>
@@ -235,6 +240,7 @@ function FormulaRow({ formula: f, selected, onPress }: { formula: Formula; selec
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  headActions: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
   listPane: { marginHorizontal: -space[3] },
   listPad: { paddingLeft: space[3], paddingRight: space[3] + space[1] },
   split: { flex: 1, flexDirection: 'row', gap: space[5] },

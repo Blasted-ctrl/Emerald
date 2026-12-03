@@ -4,6 +4,7 @@ import {
   ClipboardPlus,
   Clock,
   CircleHelp,
+  SquareFunction,
   FilePlus2,
   ListPlus,
   MoonStar,
@@ -36,6 +37,7 @@ const ACTIONS: Command[] = [
   { id: 'new-event', label: 'New calendar event', keywords: 'lecture class meeting schedule repeat', icon: CalendarPlus, href: '/event-form' },
   { id: 'log-study', label: 'Log study time', keywords: 'session manual hours record', icon: Clock, href: '/session-form' },
   { id: 'stuck', label: 'Why am I stuck?', keywords: 'help diagnose blocked confused problem hint', icon: CircleHelp, href: '/stuck' },
+  { id: 'verify', label: 'Check my maths', keywords: 'verify equivalent simplify derivative solve solutions units dimensions', icon: SquareFunction, href: '/verify' },
   { id: 'start-focus', label: 'Start a focus session', keywords: 'pomodoro timer stopwatch concentrate', icon: Timer, href: '/focus' },
   {
     id: 'toggle-theme',

@@ -156,7 +156,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.14 | Infinite canvas | ⬜ | |
 | 3.15 | Bidirectional links and backlinks | ⬜ | |
 | 3.16 | Lab expansion: Fourier, Taylor, convolution, op amps, filters, CPU and cache, memory | ⬜ | |
-| 3.17 | Maths verification: equivalence, derivatives, solving, units | ⬜ | |
+| 3.17 | Maths verification: equivalence, derivatives, solving, units | ✅ | Check my maths (command palette, Formulas): equality at seeded sample points; a claimed derivative against a five-point numerical derivative; claimed solutions substituted, plus a scan with bisection that reports missed roots and ignores poles; SI dimensional analysis with prefixes, derived units, brackets and superscripts, giving the conversion factor. Numerical checks are labelled as evidence, not proof. Built on the Lab's safe expression parser (no eval). Tested in tests/verify |
 | 3.18 | Interactive lesson schema: save, resume, edit | ⬜ | |
 | 3.19 | Portfolio | ⬜ | |
 | 3.20 | Formula and theorem library | 🟡 | Explore → Formulas (migration 15): formulas, theorems, laws and definitions with name, LaTeX (live preview), purpose, variables with units, when it holds, derivation, example, common mistakes, sources, related entries (kept symmetric), course and concept links, starring, search (also in global search) and kind filters. Opt-in starter set of 13 checked standard results, labelled as needing a source. Self-check: hide the formula or its conditions, reveal, rate; linked concepts get self-check evidence. Copy LaTeX. Missing: inserting into a notebook page as ink or text, and tutor-generated derive/explain exercises |
