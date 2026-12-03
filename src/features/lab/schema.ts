@@ -34,6 +34,21 @@ export const VISUALIZATION_TYPES = [
   'data-structure',
   'lru',
   'matrix-2d',
+  'fourier-series',
+  'fourier-transform',
+  'sampling',
+  'taylor',
+  'convolution',
+  'op-amp',
+  'filter',
+  'pipeline',
+  'cache',
+  'paging',
+  'heap',
+  'graph',
+  'hash-table',
+  'recursion',
+  'dp',
 ] as const;
 
 export type VisualizationType = (typeof VISUALIZATION_TYPES)[number];
@@ -153,6 +168,137 @@ export type Matrix2dViz = Common & {
   ranges: { x: Range; y: Range };
 };
 
+// ---- Signals ---------------------------------------------------------------------------
+
+export const WAVES = ['square', 'sawtooth', 'triangle'] as const;
+export type Wave = (typeof WAVES)[number];
+export type FourierSeriesViz = Common & {
+  type: 'fourier-series';
+  /** Variables N (harmonics kept, a whole number) and A (amplitude). One period is 1 s. */
+  params: { wave: Wave };
+};
+export const PULSES = ['rect', 'gaussian', 'exponential', 'tone-burst'] as const;
+export type Pulse = (typeof PULSES)[number];
+export type FourierTransformViz = Common & {
+  type: 'fourier-transform';
+  /** Variables w (width or time scale, s) and f0 (carrier of the tone burst, Hz). */
+  params: { pulse: Pulse };
+};
+/** Variables f1, f2 (tone frequencies, Hz), a2 (second tone's amplitude, 0 turns it off) and fs (sample rate, Hz). */
+export type SamplingViz = Common & { type: 'sampling' };
+export const TAYLOR_FUNCTIONS = ['sin', 'cos', 'exp', 'ln1p', 'geometric'] as const;
+export type TaylorFunction = (typeof TAYLOR_FUNCTIONS)[number];
+export type TaylorViz = Common & {
+  type: 'taylor';
+  /** Variables n (degree, whole), a (centre) and x0 (where the error is measured). */
+  ranges: { x: Range; y: Range };
+  params: { fn: TaylorFunction };
+};
+export const SIGNAL_SHAPES = ['rect', 'exp', 'triangle'] as const;
+export type SignalShape = (typeof SIGNAL_SHAPES)[number];
+export type ConvolutionViz = Common & {
+  type: 'convolution';
+  /** Variables wx and wh (width or time constant of x and h, s) and t0 (where h is slid to). */
+  params: { x: SignalShape; h: SignalShape };
+};
+
+// ---- Analogue electronics -----------------------------------------------------------------
+
+export const OP_AMP_CONFIGS = ['inverting', 'non-inverting', 'follower', 'summing', 'difference'] as const;
+export type OpAmpConfig = (typeof OP_AMP_CONFIGS)[number];
+export type OpAmpViz = Common & {
+  type: 'op-amp';
+  /**
+   * Variables Rin and Rf (kilohm), vin (sine amplitude, V), v2 (second input,
+   * a DC level in V), vsat (rail, V) and logA (log10 of the open-loop gain).
+   */
+  params: { config: OpAmpConfig };
+};
+export const FILTER_KINDS = ['rc-low', 'rc-high', 'rlc-low', 'rlc-high', 'rlc-band', 'rlc-notch'] as const;
+export type FilterKind = (typeof FILTER_KINDS)[number];
+export type FilterViz = Common & {
+  type: 'filter';
+  /** Variables R (kilohm), C (nanofarad), L (millihenry, RLC only) and logf (test tone, log10 Hz). */
+  params: { kind: FilterKind };
+};
+
+// ---- Computer systems ---------------------------------------------------------------------
+
+export const PIPELINE_OPS = ['add', 'sub', 'and', 'or', 'lw', 'sw', 'beq', 'nop'] as const;
+export type PipelineOp = (typeof PIPELINE_OPS)[number];
+/**
+ * One executed instruction (a dynamic trace, so a taken branch is followed
+ * by its target). add/sub/and/or: rd = rs op rt. lw: rd = mem[rs].
+ * sw: mem[rs] = rt. beq: compares rs and rt; `taken` says how it went.
+ * Unused fields are 0. Register 0 is always zero.
+ */
+export type PipelineInstruction = { op: PipelineOp; rd: number; rs: number; rt: number; taken: boolean };
+export type PipelineViz = Common & {
+  type: 'pipeline';
+  params: { instructions: PipelineInstruction[]; forwarding: boolean };
+};
+export const CACHE_POLICIES = ['lru', 'fifo'] as const;
+export type CachePolicy = (typeof CACHE_POLICIES)[number];
+export type CacheViz = Common & {
+  type: 'cache';
+  /** lines: total blocks; ways: blocks per set (lines = fully associative); addresses are byte addresses. */
+  params: { lines: number; blockSize: number; ways: number; policy: CachePolicy; addresses: number[] };
+};
+export const PAGE_POLICIES = ['fifo', 'lru', 'opt'] as const;
+export type PagePolicy = (typeof PAGE_POLICIES)[number];
+export type PagingViz = Common & {
+  type: 'paging';
+  /** addresses are virtual byte addresses. */
+  params: { frames: number; pageSize: number; policy: PagePolicy; addresses: number[] };
+};
+export const FIT_POLICIES = ['first', 'next', 'best', 'worst'] as const;
+export type FitPolicy = (typeof FIT_POLICIES)[number];
+export type HeapOperation = { op: 'alloc'; name: string; size: number } | { op: 'free'; name: string };
+export type HeapViz = Common & {
+  type: 'heap';
+  params: { size: number; policy: FitPolicy; operations: HeapOperation[] };
+};
+
+// ---- Algorithms --------------------------------------------------------------------------
+
+export const GRAPH_ALGORITHMS = ['bfs', 'dfs', 'dijkstra'] as const;
+export type GraphAlgorithm = (typeof GRAPH_ALGORITHMS)[number];
+export type GraphEdge = { from: string; to: string; weight: number };
+export type GraphViz = Common & {
+  type: 'graph';
+  /** Nodes are drawn on a circle in this order. Weights are used by Dijkstra only. */
+  params: { algorithm: GraphAlgorithm; directed: boolean; nodes: string[]; edges: GraphEdge[]; start: string; target: string };
+};
+export const HASH_SCHEMES = ['chaining', 'linear', 'quadratic'] as const;
+export type HashScheme = (typeof HASH_SCHEMES)[number];
+export type HashOperation = { op: 'insert' | 'search' | 'delete'; key: number };
+export type HashTableViz = Common & {
+  type: 'hash-table';
+  /** h(k) = k mod size. */
+  params: { size: number; scheme: HashScheme; operations: HashOperation[] };
+};
+export const RECURSIVE_FUNCTIONS = ['factorial', 'fibonacci', 'power', 'hanoi'] as const;
+export type RecursiveFunction = (typeof RECURSIVE_FUNCTIONS)[number];
+/** Range of n per function, so a call tree stays small enough to draw (at most about 110 calls). */
+export const RECURSION_LIMITS: Record<RecursiveFunction, { min: number; max: number }> = {
+  factorial: { min: 0, max: 12 },
+  fibonacci: { min: 0, max: 9 },
+  power: { min: 0, max: 64 },
+  hanoi: { min: 1, max: 6 },
+};
+export type RecursionViz = Common & {
+  type: 'recursion';
+  /** power computes 2^n by fast exponentiation; memo applies to fibonacci. */
+  params: { fn: RecursiveFunction; n: number; memo: boolean };
+};
+export const DP_PROBLEMS = ['lcs', 'knapsack'] as const;
+export type DpProblem = (typeof DP_PROBLEMS)[number];
+export type DpViz = Common & {
+  type: 'dp';
+  /** lcs uses a and b; knapsack uses weights, values and capacity. */
+  params: { problem: DpProblem; a: string; b: string; weights: number[]; values: number[]; capacity: number };
+};
+
 export type Visualization =
   | FunctionPlotViz
   | ParametricPlotViz
@@ -166,7 +312,22 @@ export type Visualization =
   | SortingViz
   | DataStructureViz
   | LruViz
-  | Matrix2dViz;
+  | Matrix2dViz
+  | FourierSeriesViz
+  | FourierTransformViz
+  | SamplingViz
+  | TaylorViz
+  | ConvolutionViz
+  | OpAmpViz
+  | FilterViz
+  | PipelineViz
+  | CacheViz
+  | PagingViz
+  | HeapViz
+  | GraphViz
+  | HashTableViz
+  | RecursionViz
+  | DpViz;
 
 export type VizOf<T extends VisualizationType> = Extract<Visualization, { type: T }>;
 
@@ -191,7 +352,32 @@ export const LIMITS = {
   counterBits: 6,
   pulses: 64,
   inputs: 64,
+  instructions: 12,
+  register: 31,
+  cacheLines: 16,
+  addresses: 40,
+  address: 65535,
+  pageFrames: 8,
+  heapSize: 1024,
+  heapOperations: 30,
+  heapName: 4,
+  graphNodes: 8,
+  graphEdges: 20,
+  graphLabel: 3,
+  edgeWeight: 99,
+  hashSize: 17,
+  hashOperations: 30,
+  hashKey: 999,
+  dpString: 10,
+  dpItems: 6,
+  dpWeight: 20,
+  dpValue: 99,
+  dpCapacity: 20,
 } as const;
+
+export const BLOCK_SIZES = [4, 8, 16, 32, 64] as const;
+export const PAGE_SIZES = [256, 512, 1024, 2048, 4096] as const;
+const isPowerOfTwo = (n: number) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
 
 /** Names a slider variable may not take: built-ins and each type's axis variables. */
 const RESERVED = new Set<string>([...FUNCTION_NAMES, ...Object.keys(CONSTANTS), 'x', 'y', 't', 'theta']);
@@ -203,6 +389,27 @@ const REQUIRED_VARIABLES: Partial<Record<VisualizationType, Record<string, { min
   'mass-spring-damper': { m: { positive: true }, c: { minAtLeast: 0 }, k: { positive: true }, x0: {}, v0: {} },
   // L and C depend on the circuit; checked with params.circuit below.
   rlc: { R: { minAtLeast: 0 }, V: {} },
+  'fourier-series': { N: { minAtLeast: 1 }, A: { positive: true } },
+  'fourier-transform': { w: { positive: true }, f0: { minAtLeast: 0 } },
+  sampling: { f1: { minAtLeast: 0 }, f2: { minAtLeast: 0 }, a2: { minAtLeast: 0 }, fs: { positive: true } },
+  taylor: { n: { minAtLeast: 0 }, a: {}, x0: {} },
+  convolution: { wx: { positive: true }, wh: { positive: true }, t0: {} },
+  'op-amp': { Rin: { positive: true }, Rf: { positive: true }, vin: {}, v2: {}, vsat: { positive: true }, logA: { minAtLeast: 1 } },
+  // L is needed by the RLC kinds only; checked with params.kind below.
+  filter: { R: { positive: true }, C: { positive: true }, logf: {} },
+};
+
+/** Variables that must stay whole numbers (integer range, step and value). */
+const WHOLE_VARIABLES: Partial<Record<VisualizationType, string[]>> = {
+  'fourier-series': ['N'],
+  taylor: ['n'],
+};
+
+/** Upper bounds on variables whose size drives the amount of work. */
+const VARIABLE_MAX: Partial<Record<VisualizationType, Record<string, number>>> = {
+  'fourier-series': { N: 200 },
+  taylor: { n: 30 },
+  'op-amp': { logA: 9 },
 };
 
 const AXIS_VARIABLES: Record<VisualizationType, string[]> = {
@@ -219,6 +426,21 @@ const AXIS_VARIABLES: Record<VisualizationType, string[]> = {
   'data-structure': [],
   lru: [],
   'matrix-2d': [],
+  'fourier-series': [],
+  'fourier-transform': [],
+  sampling: [],
+  taylor: [],
+  convolution: [],
+  'op-amp': [],
+  filter: [],
+  pipeline: [],
+  cache: [],
+  paging: [],
+  heap: [],
+  graph: [],
+  'hash-table': [],
+  recursion: [],
+  dp: [],
 };
 
 // ---- Validator -------------------------------------------------------------------------
@@ -286,6 +508,19 @@ class Checker {
     return s;
   }
 
+  bool(v: unknown, path: string): boolean | undefined {
+    if (typeof v !== 'boolean') return this.fail(path, 'must be true or false');
+    return v;
+  }
+
+  /** A list of whole numbers within [min, max]. */
+  ints(v: unknown, path: string, maxItems: number, min: number, max: number, minItems = 0): number[] | undefined {
+    const list = this.array(v, path, maxItems, minItems);
+    if (!list) return undefined;
+    const out = list.map((x, i) => this.num(x, `${path}[${i}]`, { min, max, int: true }));
+    return out.every((x) => x !== undefined) ? (out as number[]) : undefined;
+  }
+
   point(v: unknown, path: string): Point2 | undefined {
     const a = this.array(v, path, 2, 2);
     if (!a) return undefined;
@@ -334,6 +569,14 @@ function checkVariables(c: Checker, v: unknown, type: VisualizationType): Variab
       if (rule.positive && !(found.min > 0)) c.fail('variables', `${name} must stay positive (min > 0)`);
       if (rule.minAtLeast != null && found.min < rule.minAtLeast) c.fail('variables', `${name} must not go below ${rule.minAtLeast}`);
     }
+  }
+  for (const name of WHOLE_VARIABLES[type] ?? []) {
+    const found = out.find((x) => x.name === name);
+    if (found && ![found.min, found.max, found.step, found.value].every(Number.isInteger)) c.fail('variables', `${name} must be a whole number (integer range and step)`);
+  }
+  for (const [name, max] of Object.entries(VARIABLE_MAX[type] ?? {})) {
+    const found = out.find((x) => x.name === name);
+    if (found && found.max > max) c.fail('variables', `${name} must not go above ${max}`);
   }
   return out;
 }
@@ -579,6 +822,205 @@ export function validateVisualization(input: unknown): ValidationResult {
     case 'matrix-2d': {
       const r = ranges(['x', 'y']);
       if (r) value = { ...common, type, ranges: { x: r.x!, y: r.y! } };
+      break;
+    }
+    case 'fourier-series': {
+      const wave = c.oneOf(params().wave, 'params.wave', WAVES);
+      if (wave) value = { ...common, type, params: { wave } };
+      break;
+    }
+    case 'fourier-transform': {
+      const pulse = c.oneOf(params().pulse, 'params.pulse', PULSES);
+      if (pulse) value = { ...common, type, params: { pulse } };
+      break;
+    }
+    case 'sampling':
+      value = { ...common, type };
+      break;
+    case 'taylor': {
+      const r = ranges(['x', 'y']);
+      const fn = c.oneOf(params().fn, 'params.fn', TAYLOR_FUNCTIONS);
+      if (fn && variables) {
+        // The centre and the measuring point must stay where the function is defined.
+        for (const name of ['a', 'x0']) {
+          const found = variables.find((x) => x.name === name);
+          if (!found) continue;
+          if (fn === 'ln1p' && !(found.min > -1)) c.fail('variables', `${name} must stay above -1 for ln(1 + x)`);
+          if (fn === 'geometric' && !(found.max < 1)) c.fail('variables', `${name} must stay below 1 for 1 / (1 - x)`);
+        }
+      }
+      if (r && fn) value = { ...common, type, ranges: { x: r.x!, y: r.y! }, params: { fn } };
+      break;
+    }
+    case 'convolution': {
+      const p = params();
+      const x = c.oneOf(p.x, 'params.x', SIGNAL_SHAPES);
+      const h = c.oneOf(p.h, 'params.h', SIGNAL_SHAPES);
+      if (x && h) value = { ...common, type, params: { x, h } };
+      break;
+    }
+    case 'op-amp': {
+      const config = c.oneOf(params().config, 'params.config', OP_AMP_CONFIGS);
+      if (config) value = { ...common, type, params: { config } };
+      break;
+    }
+    case 'filter': {
+      const kind = c.oneOf(params().kind, 'params.kind', FILTER_KINDS);
+      if (kind && variables && kind.startsWith('rlc')) {
+        const L = variables.find((x) => x.name === 'L');
+        if (!L) c.fail('variables', 'RLC filters need a variable named L');
+        else if (!(L.min > 0)) c.fail('variables', 'L must stay positive (min > 0)');
+      }
+      if (kind) value = { ...common, type, params: { kind } };
+      break;
+    }
+    case 'pipeline': {
+      const p = params();
+      const list = c.array(p.instructions, 'params.instructions', LIMITS.instructions, 1);
+      const forwarding = c.bool(p.forwarding, 'params.forwarding');
+      const instructions: PipelineInstruction[] = [];
+      (list ?? []).forEach((item, i) => {
+        const path = `params.instructions[${i}]`;
+        const it = c.obj(item, path);
+        if (!it) return;
+        const op = c.oneOf(it.op, `${path}.op`, PIPELINE_OPS);
+        const reg = (k: 'rd' | 'rs' | 'rt') => c.num(it[k] ?? 0, `${path}.${k}`, { min: 0, max: LIMITS.register, int: true });
+        const rd = reg('rd');
+        const rs = reg('rs');
+        const rt = reg('rt');
+        const taken = c.bool(it.taken ?? false, `${path}.taken`);
+        if (op && rd !== undefined && rs !== undefined && rt !== undefined && taken !== undefined) instructions.push({ op, rd, rs, rt, taken: op === 'beq' && taken });
+      });
+      if (list && forwarding !== undefined && instructions.length === list.length) value = { ...common, type, params: { instructions, forwarding } };
+      break;
+    }
+    case 'cache': {
+      const p = params();
+      const lines = c.num(p.lines, 'params.lines', { min: 1, max: LIMITS.cacheLines, int: true });
+      const blockSize = c.num(p.blockSize, 'params.blockSize', { min: 1, max: 64, int: true });
+      const ways = c.num(p.ways, 'params.ways', { min: 1, max: LIMITS.cacheLines, int: true });
+      const policy = c.oneOf(p.policy, 'params.policy', CACHE_POLICIES);
+      const addresses = c.ints(p.addresses, 'params.addresses', LIMITS.addresses, 0, LIMITS.address);
+      if (lines !== undefined && !isPowerOfTwo(lines)) c.fail('params.lines', 'must be a power of two');
+      if (blockSize !== undefined && !(BLOCK_SIZES as readonly number[]).includes(blockSize)) c.fail('params.blockSize', `must be one of ${BLOCK_SIZES.join(', ')}`);
+      if (lines !== undefined && ways !== undefined && (!isPowerOfTwo(ways) || ways > lines)) c.fail('params.ways', 'must be a power of two no larger than lines');
+      if (lines !== undefined && blockSize !== undefined && ways !== undefined && policy && addresses && !c.errors.length) {
+        value = { ...common, type, params: { lines, blockSize, ways, policy, addresses } };
+      }
+      break;
+    }
+    case 'paging': {
+      const p = params();
+      const frames = c.num(p.frames, 'params.frames', { min: 1, max: LIMITS.pageFrames, int: true });
+      const pageSize = c.num(p.pageSize, 'params.pageSize', { min: 1, max: 4096, int: true });
+      const policy = c.oneOf(p.policy, 'params.policy', PAGE_POLICIES);
+      const addresses = c.ints(p.addresses, 'params.addresses', LIMITS.addresses, 0, LIMITS.address);
+      if (pageSize !== undefined && !(PAGE_SIZES as readonly number[]).includes(pageSize)) c.fail('params.pageSize', `must be one of ${PAGE_SIZES.join(', ')}`);
+      if (frames !== undefined && pageSize !== undefined && policy && addresses && !c.errors.length) value = { ...common, type, params: { frames, pageSize, policy, addresses } };
+      break;
+    }
+    case 'heap': {
+      const p = params();
+      const size = c.num(p.size, 'params.size', { min: 16, max: LIMITS.heapSize, int: true });
+      const policy = c.oneOf(p.policy, 'params.policy', FIT_POLICIES);
+      const list = c.array(p.operations, 'params.operations', LIMITS.heapOperations);
+      const operations: HeapOperation[] = [];
+      (list ?? []).forEach((item, i) => {
+        const path = `params.operations[${i}]`;
+        const it = c.obj(item, path);
+        if (!it) return;
+        const op = c.oneOf(it.op, `${path}.op`, ['alloc', 'free'] as const);
+        const name = c.str(it.name, `${path}.name`, LIMITS.heapName);
+        if (name !== undefined && !/^[A-Za-z][A-Za-z0-9]*$/.test(name)) return void c.fail(`${path}.name`, 'must be letters and digits, starting with a letter');
+        if (op === 'free' && name !== undefined) operations.push({ op, name });
+        else if (op === 'alloc' && name !== undefined) {
+          const bytes = c.num(it.size, `${path}.size`, { min: 1, max: LIMITS.heapSize, int: true });
+          if (bytes !== undefined) operations.push({ op, name, size: bytes });
+        }
+      });
+      if (size !== undefined && policy && list && operations.length === list.length) value = { ...common, type, params: { size, policy, operations } };
+      break;
+    }
+    case 'graph': {
+      const p = params();
+      const algorithm = c.oneOf(p.algorithm, 'params.algorithm', GRAPH_ALGORITHMS);
+      const directed = c.bool(p.directed, 'params.directed');
+      const nodeList = c.array(p.nodes, 'params.nodes', LIMITS.graphNodes, 2);
+      const nodes: string[] = [];
+      (nodeList ?? []).forEach((n, i) => {
+        const s = c.str(n, `params.nodes[${i}]`, LIMITS.graphLabel);
+        if (s === undefined) return;
+        if (!/^[A-Za-z0-9]+$/.test(s)) return void c.fail(`params.nodes[${i}]`, 'must be letters and digits');
+        if (nodes.includes(s)) return void c.fail(`params.nodes[${i}]`, `'${s}' is listed twice`);
+        nodes.push(s);
+      });
+      const edgeList = c.array(p.edges, 'params.edges', LIMITS.graphEdges);
+      const edges: GraphEdge[] = [];
+      const seen = new Set<string>();
+      (edgeList ?? []).forEach((item, i) => {
+        const path = `params.edges[${i}]`;
+        const it = c.obj(item, path);
+        if (!it) return;
+        const from = c.oneOf(it.from, `${path}.from`, nodes);
+        const to = c.oneOf(it.to, `${path}.to`, nodes);
+        const weight = c.num(it.weight ?? 1, `${path}.weight`, { min: 0, max: LIMITS.edgeWeight, int: true });
+        if (!from || !to || weight === undefined) return;
+        if (from === to) return void c.fail(path, 'an edge must join two different nodes');
+        const key = directed === false && to < from ? `${to}>${from}` : `${from}>${to}`;
+        if (seen.has(key)) return void c.fail(path, `${from}-${to} is listed twice`);
+        seen.add(key);
+        edges.push({ from, to, weight });
+      });
+      const start = c.oneOf(p.start, 'params.start', nodes);
+      const target = c.oneOf(p.target, 'params.target', nodes);
+      if (algorithm && directed !== undefined && nodeList && edgeList && start && target && nodes.length === nodeList.length && edges.length === edgeList.length) {
+        value = { ...common, type, params: { algorithm, directed, nodes, edges, start, target } };
+      }
+      break;
+    }
+    case 'hash-table': {
+      const p = params();
+      const size = c.num(p.size, 'params.size', { min: 3, max: LIMITS.hashSize, int: true });
+      const scheme = c.oneOf(p.scheme, 'params.scheme', HASH_SCHEMES);
+      const list = c.array(p.operations, 'params.operations', LIMITS.hashOperations);
+      const operations: HashOperation[] = [];
+      (list ?? []).forEach((item, i) => {
+        const path = `params.operations[${i}]`;
+        const it = c.obj(item, path);
+        if (!it) return;
+        const op = c.oneOf(it.op, `${path}.op`, ['insert', 'search', 'delete'] as const);
+        const key = c.num(it.key, `${path}.key`, { min: 0, max: LIMITS.hashKey, int: true });
+        if (op && key !== undefined) operations.push({ op, key });
+      });
+      if (size !== undefined && scheme && list && operations.length === list.length) value = { ...common, type, params: { size, scheme, operations } };
+      break;
+    }
+    case 'recursion': {
+      const p = params();
+      const fn = c.oneOf(p.fn, 'params.fn', RECURSIVE_FUNCTIONS);
+      const lim = fn ? RECURSION_LIMITS[fn] : { min: 0, max: 0 };
+      const n = c.num(p.n, 'params.n', { min: lim.min, max: lim.max, int: true });
+      const memo = c.bool(p.memo ?? false, 'params.memo');
+      if (fn && n !== undefined && memo !== undefined) value = { ...common, type, params: { fn, n, memo } };
+      break;
+    }
+    case 'dp': {
+      const p = params();
+      const problem = c.oneOf(p.problem, 'params.problem', DP_PROBLEMS);
+      const text = (v: unknown, path: string) => {
+        const s = c.str(v ?? '', path, LIMITS.dpString, { allowEmpty: true });
+        if (s !== undefined && !/^[A-Za-z0-9]*$/.test(s)) return c.fail(path, 'must be letters and digits');
+        return s;
+      };
+      const a = text(p.a, 'params.a');
+      const b = text(p.b, 'params.b');
+      const weights = c.ints(p.weights ?? [], 'params.weights', LIMITS.dpItems, 1, LIMITS.dpWeight);
+      const values = c.ints(p.values ?? [], 'params.values', LIMITS.dpItems, 1, LIMITS.dpValue);
+      const capacity = c.num(p.capacity ?? 1, 'params.capacity', { min: 1, max: LIMITS.dpCapacity, int: true });
+      if (weights && values && weights.length !== values.length) c.fail('params.values', 'needs one value per weight');
+      if (problem && a !== undefined && b !== undefined && weights && values && capacity !== undefined && !c.errors.length) {
+        value = { ...common, type, params: { problem, a, b, weights, values, capacity } };
+      }
       break;
     }
   }

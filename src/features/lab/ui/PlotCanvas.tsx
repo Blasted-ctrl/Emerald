@@ -18,6 +18,8 @@ export type PlotLayer =
   | { kind: 'line'; points: readonly number[]; tone: PlotTone; width?: number; dashed?: boolean }
   | { kind: 'segments'; segments: readonly number[]; tone: PlotTone; width?: number; arrows?: boolean }
   | { kind: 'dots'; points: readonly number[]; tone: PlotTone; radius?: number }
+  /** A closed polygon filled with a translucent tone, e.g. the area under a product. */
+  | { kind: 'area'; points: readonly number[]; tone: PlotTone; opacity?: number }
   | { kind: 'label'; x: number; y: number; text: string; tone: PlotTone };
 
 export function toneColor(colors: Palette, tone: PlotTone): string {
@@ -95,6 +97,21 @@ function segmentsPath(segs: readonly number[], m: Mapper, arrows: boolean): SkPa
   return b.build();
 }
 
+function areaPath(points: readonly number[], m: Mapper): SkPath {
+  const b = Skia.PathBuilder.Make();
+  let pen = false;
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    const x = points[i]!;
+    const y = points[i + 1]!;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (pen) b.lineTo(m.x(x), m.y(y));
+    else b.moveTo(m.x(x), m.y(y));
+    pen = true;
+  }
+  if (pen) b.close();
+  return b.build();
+}
+
 function dotsPath(points: readonly number[], m: Mapper, r: number): SkPath {
   const b = Skia.PathBuilder.Make();
   for (let i = 0; i + 1 < points.length; i += 2) {
@@ -119,6 +136,9 @@ export type PlotCanvasProps = {
   yLabel?: string;
   /** Keep one world unit the same length on both axes. */
   equalAspect?: boolean;
+  /** Tick label text, e.g. powers of ten on a log-frequency axis plotted as log10 f. */
+  formatX?: (v: number) => string;
+  formatY?: (v: number) => string;
   /** Draw only the axes: the result is hidden until a prediction is made. */
   hidden?: boolean;
   hiddenMessage?: string;
@@ -126,6 +146,7 @@ export type PlotCanvasProps = {
 };
 
 const Y_LABEL_W = 44;
+const defaultFormat = (v: number) => formatNumber(v, 3);
 const X_LABEL_H = 20;
 
 /**
@@ -143,6 +164,8 @@ export function PlotCanvas({
   xLabel,
   yLabel,
   equalAspect,
+  formatX = defaultFormat,
+  formatY = defaultFormat,
   hidden,
   hiddenMessage,
   accessibilityLabel,
@@ -185,9 +208,10 @@ export function PlotCanvas({
         : layers.flatMap((l, i) => {
             if (l.kind === 'label') return [];
             const color = toneColor(colors, l.tone);
-            if (l.kind === 'line') return [{ key: i, path: linePath(l.points, m), color, width: l.width ?? 2, dashed: !!l.dashed, fill: false }];
-            if (l.kind === 'segments') return [{ key: i, path: segmentsPath(l.segments, m, !!l.arrows), color, width: l.width ?? 1.25, dashed: false, fill: false }];
-            return [{ key: i, path: dotsPath(l.points, m, l.radius ?? 4), color, width: 0, dashed: false, fill: true }];
+            if (l.kind === 'line') return [{ key: i, path: linePath(l.points, m), color, width: l.width ?? 2, dashed: !!l.dashed, fill: false, opacity: 1 }];
+            if (l.kind === 'segments') return [{ key: i, path: segmentsPath(l.segments, m, !!l.arrows), color, width: l.width ?? 1.25, dashed: false, fill: false, opacity: 1 }];
+            if (l.kind === 'area') return [{ key: i, path: areaPath(l.points, m), color, width: 0, dashed: false, fill: true, opacity: l.opacity ?? 0.25 }];
+            return [{ key: i, path: dotsPath(l.points, m, l.radius ?? 4), color, width: 0, dashed: false, fill: true, opacity: 1 }];
           }),
     [hidden, layers, m, colors],
   );
@@ -248,7 +272,7 @@ export function PlotCanvas({
                 numberOfLines={1}
                 style={[styles.yTick, { top: Math.min(plotH - 14, Math.max(0, m.y(t) - 8)) }]}
               >
-                {formatNumber(t, 3)}
+                {formatY(t)}
               </Text>
             ))}
           </View>
@@ -270,6 +294,7 @@ export function PlotCanvas({
                       strokeWidth={d.width}
                       strokeJoin="round"
                       strokeCap="round"
+                      opacity={d.opacity}
                     >
                       {d.dashed ? <DashPathEffect intervals={[6, 5]} /> : null}
                     </Path>
@@ -329,7 +354,7 @@ export function PlotCanvas({
                   numberOfLines={1}
                   style={[styles.xTick, { left: Math.min(plotW - 40, Math.max(0, m.x(t) - 20)) }]}
                 >
-                  {formatNumber(t, 3)}
+                  {formatX(t)}
                 </Text>
               ))}
               {xLabel ? (

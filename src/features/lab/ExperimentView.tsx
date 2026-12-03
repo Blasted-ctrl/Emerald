@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { DpExperiment, GraphExperiment, HashTableExperiment, RecursionExperiment } from './experiments/AlgorithmExperiments';
+import { FilterExperiment, OpAmpExperiment } from './experiments/AnalogExperiments';
 import { ArrayExperiment } from './experiments/ArrayExperiment';
 import { OdeExperiment, PhasePortraitExperiment, VectorFieldExperiment } from './experiments/FieldExperiments';
 import { LogicExperiment } from './experiments/LogicExperiment';
@@ -7,7 +9,15 @@ import { LruExperiment } from './experiments/LruExperiment';
 import { MatrixExperiment } from './experiments/MatrixExperiment';
 import { CircuitExperiment, MassSpringExperiment } from './experiments/PhysicsExperiments';
 import { FunctionPlotExperiment, ParametricExperiment, PolarExperiment } from './experiments/PlotExperiments';
+import {
+  ConvolutionExperiment,
+  FourierSeriesExperiment,
+  FourierTransformExperiment,
+  SamplingExperiment,
+  TaylorExperiment,
+} from './experiments/SignalExperiments';
 import { StructureExperiment } from './experiments/StructureExperiment';
+import { CacheExperiment, HeapExperiment, PagingExperiment, PipelineExperiment } from './experiments/SystemsExperiments';
 import type { Visualization } from './schema';
 
 /**
@@ -56,5 +66,35 @@ export function ExperimentView({
       return <StructureExperiment viz={viz} onChange={onChange} {...common} />;
     case 'lru':
       return <LruExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'fourier-series':
+      return <FourierSeriesExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'fourier-transform':
+      return <FourierTransformExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'sampling':
+      return <SamplingExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'taylor':
+      return <TaylorExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'convolution':
+      return <ConvolutionExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'op-amp':
+      return <OpAmpExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'filter':
+      return <FilterExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'pipeline':
+      return <PipelineExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'cache':
+      return <CacheExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'paging':
+      return <PagingExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'heap':
+      return <HeapExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'graph':
+      return <GraphExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'hash-table':
+      return <HashTableExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'recursion':
+      return <RecursionExperiment viz={viz} onChange={onChange} {...common} />;
+    case 'dp':
+      return <DpExperiment viz={viz} onChange={onChange} {...common} />;
   }
 }
