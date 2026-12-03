@@ -53,7 +53,7 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG | 🟡 | RESEARCH.md done (63 verified references); the rest follow as their systems land |
+| 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG | ✅ | All eight exist, written from the code. README and ROADMAP link them and keep only summaries. Writing them turned up and fixed four bugs: the exam campaign's final recall ignored flashcard and covered-note reviews; Connections listed items where the concept name only appeared inside another word; a conversation with no course received notes tied to other courses; the notebook text editor's border ignored the chosen accent. The rest are listed in KNOWN_ISSUES.md |
 | 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | ✅ | Sidebar: Home, Notes · Study · Explore (Knowledge, Lab) · You (Profile, Analytics) · Settings; Documents folded into Notes; "Open on Notes" setting. Fits a landscape tablet (800 pt) |
 | 2.3 | Palette dark #101412/#191F1C, light #F7F9F7/white; custom accents; independent paper colours | ✅ | 5 accents (contrast-tested ≥4.5:1, tests/theme/contrast.test.ts); paper tones white/ivory/mint/grey |
 | 2.4 | Original geometric faceted icon (SVG) + adaptive Android icon | ✅ | assets/brand/*.svg (emerald-cut gem, 8 crown facets + table); rendered PNGs; same mark in the sidebar |

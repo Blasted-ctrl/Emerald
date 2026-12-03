@@ -279,8 +279,9 @@ function Content({
           </Text>
         </View>
         <Text variant="caption" tone="muted">
-          Added after the tutor&apos;s own rules for every conversation and audio question. Notes
-          linked to a course are only sent in that course&apos;s conversations.
+          Added after the tutor&apos;s own rules for every conversation and audio question. Shown
+          here as a conversation with no course receives it; notes linked to a course are added
+          only in that course&apos;s conversations.
         </Text>
       </View>
     </View>

@@ -1,7 +1,8 @@
 /**
  * @jest-environment node
  */
-import { loadConnections, loadContext, parseContext } from '@/features/connections/load';
+import { knowledgeRepo } from '@/database/repositories/knowledge';
+import { loadConnections, loadContext, parseContext, relatedItems } from '@/features/connections/load';
 import { matchConcepts, rankConcepts } from '@/features/connections/match';
 
 import { createTestDb } from '../helpers/nodeDb';
@@ -127,5 +128,23 @@ describe('loading connections', () => {
     expect(ctx.explicit).toEqual(['k1']);
     const [c] = await loadConnections(db, ctx);
     expect(c).toMatchObject({ concept: { id: 'k1' }, mentions: 0 });
+  });
+});
+
+describe('related items', () => {
+  it('needs the concept name as a whole word, not inside another word', async () => {
+    const db = await createTestDb();
+    await db.runAsync("INSERT INTO concepts (id, name, created_at, updated_at) VALUES ('k1', 'Rate', ?, ?)", [T, T]);
+    await db.runAsync(
+      "INSERT INTO ai_conversations (id, title, mode, created_at, updated_at) VALUES ('c1', 'Chat one', 'explain', ?, ?), ('c2', 'Chat two', 'explain', ?, ?)",
+      [T, T, T, T],
+    );
+    await db.runAsync(
+      "INSERT INTO ai_messages (id, conversation_id, role, content, created_at) VALUES ('m1', 'c1', 'user', 'How do rates of change work?', ?), ('m2', 'c2', 'user', 'Integrate this by parts.', ?)",
+      [T, T],
+    );
+    const [concept] = await knowledgeRepo.listConcepts(db);
+    const items = await relatedItems(db, concept!, { kind: 'concept', id: 'k1' });
+    expect(items.map((i) => i.ref)).toEqual([{ kind: 'tutor', id: 'c1' }]);
   });
 });

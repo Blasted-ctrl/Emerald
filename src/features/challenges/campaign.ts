@@ -117,6 +117,43 @@ export function buildCampaign(c: CampaignInput, now: number): Campaign {
   return { input: c, stages, done: stages.filter((s) => s.done).length, daysLeft };
 }
 
+/**
+ * The latest recall practice in a course: a flashcard review in one of its
+ * decks, a review of a covered note in one of its notebooks, or recall
+ * evidence on one of its concepts. Covers keep their last review inside their
+ * stored schedule, so those are read here rather than in SQL.
+ */
+async function lastRecall(db: SqlDatabase, courseId: string): Promise<number | null> {
+  const [evidence, cards, covers] = await Promise.all([
+    db.getFirstAsync<{ at: number | null }>(
+      `SELECT MAX(le.occurred_at) AS at FROM learning_evidence le JOIN concepts k ON k.id = le.concept_id
+       WHERE k.course_id = ? AND le.kind = 'recall'`,
+      [courseId],
+    ),
+    db.getFirstAsync<{ at: number | null }>(
+      `SELECT MAX(r.reviewed_at) AS at FROM flashcard_reviews r
+       JOIN flashcards f ON f.id = r.card_id JOIN flashcard_decks d ON d.id = f.deck_id
+       WHERE d.course_id = ?`,
+      [courseId],
+    ),
+    db.getAllAsync<{ srs: string }>(
+      `SELECT rc.srs FROM recall_covers rc JOIN notebooks n ON n.id = rc.notebook_id
+       WHERE n.course_id = ? AND rc.reviews > 0`,
+      [courseId],
+    ),
+  ]);
+  let at: number | null = Math.max(evidence?.at ?? -1, cards?.at ?? -1);
+  for (const c of covers) {
+    try {
+      const last = (JSON.parse(c.srs) as { lastReviewAt?: unknown }).lastReviewAt;
+      if (typeof last === 'number' && last > at) at = last;
+    } catch {
+      // A damaged schedule is skipped.
+    }
+  }
+  return at >= 0 ? at : null;
+}
+
 /** Upcoming exams within the horizon, each with what its campaign needs. */
 export async function loadCampaignInputs(db: SqlDatabase, now: number): Promise<CampaignInput[]> {
   const exams = await db.getAllAsync<{ id: string; title: string; starts_at: number; course_id: string; c_name: string; c_color: string | null }>(
@@ -147,11 +184,7 @@ export async function loadCampaignInputs(db: SqlDatabase, now: number): Promise<
          FROM mistakes WHERE course_id = ?`,
         [e.course_id],
       ),
-      db.getFirstAsync<{ at: number | null }>(
-        `SELECT MAX(le.occurred_at) AS at FROM learning_evidence le JOIN concepts k ON k.id = le.concept_id
-         WHERE k.course_id = ? AND le.kind = 'recall'`,
-        [e.course_id],
-      ),
+      lastRecall(db, e.course_id),
     ]);
     out.push({
       examId: e.id,
@@ -166,7 +199,7 @@ export async function loadCampaignInputs(db: SqlDatabase, now: number): Promise<
       bestShare: attempts?.best ?? null,
       openMistakes: mistakes?.open ?? 0,
       totalMistakes: mistakes?.total ?? 0,
-      lastRecallAt: recall?.at ?? null,
+      lastRecallAt: recall,
     });
   }
   return out;

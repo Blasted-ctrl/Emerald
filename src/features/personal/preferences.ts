@@ -209,7 +209,7 @@ export function personalisationBlock(
   const rules = preferenceRules(p);
   const shared = p.useObservations
     ? observations
-        .filter((o) => o.shareWithTutor && (!o.courseId || !courseId || o.courseId === courseId))
+        .filter((o) => o.shareWithTutor && (!o.courseId || o.courseId === courseId))
         .slice(0, MAX_SHARED_OBSERVATIONS)
     : [];
   if (!rules.length && !shared.length) return null;

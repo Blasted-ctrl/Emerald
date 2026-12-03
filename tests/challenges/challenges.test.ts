@@ -2,6 +2,8 @@
  * @jest-environment node
  */
 import { challengesRepo } from '@/database/repositories/challenges';
+import { notebooksRepo } from '@/database/repositories/notebooks';
+import { recallRepo } from '@/database/repositories/recall';
 import { buildCampaign, loadCampaignInputs, type CampaignInput } from '@/features/challenges/campaign';
 import { dailyChallenge, dateKey, DIFFICULTIES, hashSeed } from '@/features/challenges/generators';
 import { expectedText, scoreNumeric } from '@/features/drills/scoring';
@@ -10,6 +12,7 @@ import type { NumericItem } from '@/features/drills/types';
 import { createTestDb } from '../helpers/nodeDb';
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const T = new Date(2026, 11, 3, 12).getTime();
 
 /** Simpson's rule, for checking integrals independently of the generator. */
@@ -164,6 +167,14 @@ describe('campaigns', () => {
     const [c, ...rest] = await loadCampaignInputs(db, T);
     expect(rest).toEqual([]);
     expect(c).toMatchObject({ examId: 'e1', concepts: 2, conceptsWithEvidence: 1, submittedAttempts: 1, bestShare: 0.75, openMistakes: 0, lastRecallAt: T - DAY });
+
+    // Reviewing a covered note in one of the course's notebooks counts as recall too.
+    const nb = await notebooksRepo.create(db, { title: 'Limits notes', courseId: 'c1', paperTemplate: 'lined' }, T);
+    const [page] = await notebooksRepo.listPages(db, nb);
+    const cover = await recallRepo.create(db, { notebookId: nb, pageId: page!.id, x: 10, y: 10, width: 50, height: 20 }, T);
+    await recallRepo.review(db, cover, 3, T - HOUR);
+    const [after] = await loadCampaignInputs(db, T);
+    expect(after!.lastRecallAt).toBe(T - HOUR);
   });
 });
 

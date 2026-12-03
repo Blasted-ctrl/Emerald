@@ -100,27 +100,38 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 
 ## Phase 6 — QA and deployment
 
-- [ ] Persistence, offline and lifecycle tests on device
+- [~] Persistence, offline and lifecycle: ink, exam answers and Studio progress are written when the app is backgrounded; accessibility, security and performance pass done (see IMPLEMENTATION_STATUS 2.52). Still to do on the device
 - [~] Portrait/landscape pass: done in the browser preview at phone (390×844), tablet portrait (800×1280) and tablet landscape (1280×800). Screens now choose one or two columns from the space beside the sidebar instead of the device class, which fixed content running off the edge and squeezed columns in portrait. Still to do on the Tab S10 itself
-- [~] Performance: handwriting engine budget test on a dense page passes with a wide margin; large-PDF rendering and real writing latency still need the tablet
+- [~] Performance: budget tests for the handwriting engine on a dense page and for Connections on a 2.7 MB library pass with wide margins; large-PDF rendering and real writing latency still need the tablet
 - [x] API failure handling: every AI server failure maps to a clear message with retry (unreachable, bad token, rate limit, too large, no OpenAI key, upstream error, mid-stream error or drop), and a stream that goes silent for 45 s (PC asleep, Wi-Fi lost) now stops with a clear message instead of hanging
 - [~] Backup/restore round trip: tested on a simulated device with real SQLite files and folders; still to do on the tablet
 - [ ] Production APK installed on the tablet; update-in-place verified
 - [x] Semester start and end dates in Settings (Analytics shows "this semester")
 - [x] Copy pass: no leftover "coming in Phase N" text, the unused placeholder screen removed
+- [x] Developer docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, TESTING, KNOWN_ISSUES, CHANGELOG
+
+## Unified backlog (after Phase 5)
+
+Learning, Lab, Studio, workspace and personalisation work from the expanded
+spec. Every requirement and its status is in
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Built so far:
+
+- [x] Progression (XP, ranks, quests, achievements), portfolio
+- [x] Notes library: folders, tags, trash, de-duplication, images, links, bookmarks, automatic backups
+- [x] Knowledge map, learning evidence, mastery, mistake journal, recall covers
+- [x] Modular AI providers, routing, budgets, tutor prompt 2.1 with twenty modes
+- [x] Sources, retrieval with citations, job queue, Ask Emerald, live assistance
+- [x] Lab simulations, Prediction Lab, Code Lab
+- [x] Studio outputs and audio lessons; interactive lessons and page blocks
+- [x] Formula library, Why am I stuck, Check my maths, drills, Exam Command Center
+- [x] Next step on Home, smart sessions, daily challenges and campaigns
+- [x] Saved workspaces, tutor preferences and learner observations, Connections
+- [ ] Infinite canvas (planned in docs/infinite-canvas-plan.md)
+- [ ] Lecture Time Machine (needs the microphone on the device)
+- [ ] Sync between devices (optional)
 
 ---
 
 ## Known limitations (current)
 
-- Physical S Pen and Tab S10 behaviour has **not** been tested yet. Phase 2 was verified on an Android 16 tablet emulator with injected stylus events; real pressure curves, latency and palm contact need a session on the device.
-- No stylus hover cursor. The S Pen side-button eraser is untested on the physical pen.
-- AI features have not yet been run against OpenAI itself (only against the real server with a local stand-in).
-- Tutor photos are not stored, so a retry after an app restart goes without them.
-- PDF search reports the page and a snippet but does not highlight the match on the page; it needs Android 15+ and a text layer.
-- Annotated export skips rotated PDF pages (and says how many); exported text boxes are limited to Latin-1 characters.
-- Very large notebooks (hundreds of dense pages) have not been profiled yet; Phase 6 covers it.
-- The web preview is for development only. Notebooks render there, but PDFs do not (the renderer is native), some motion is skipped, and expo-sqlite on web stores data in the browser.
-- Notifications are only scheduled on Android/iOS. Exact-time delivery on Android 14+ depends on the exact-alarm permission, which is not requested yet; a focus-end notification may arrive a little late.
-- Course "progress" is defined as completed assignments ÷ assignments added. It is labelled as such and is not an exam-readiness estimate.
-- Keyboard shortcuts are not wired up yet (planned with the notebook editor, where they matter most).
+Kept in one place: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

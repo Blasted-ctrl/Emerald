@@ -211,6 +211,19 @@ function dedupeByName(concepts: readonly Concept[]): Concept[] {
   });
 }
 
+/** How many rows each LIKE search reads before the whole-word filter. */
+const CANDIDATES = 80;
+
+function uniqueBy<T>(rows: readonly T[], key: (r: T) => string): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const k = key(r);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 const likeTerm = (name: string) => `%${name.trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 export async function relatedItems(
@@ -219,23 +232,35 @@ export async function relatedItems(
   exclude: ContextRef,
 ): Promise<RelatedItem[]> {
   const like = likeTerm(concept.name);
-  const [sources, convs, exams] = await Promise.all([
-    db.getAllAsync<{ kind: 'notebook' | 'document'; ref_id: string; title: string }>(
-      `SELECT DISTINCT s.kind, s.ref_id, s.title FROM sources s JOIN source_chunks c ON c.source_id = s.id
-       WHERE c.text LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\' LIMIT 12`,
+  // LIKE finds candidates cheaply; a whole-word match then drops substring
+  // hits such as "rate" inside "integrate".
+  const named = [{ id: concept.id, name: concept.name }];
+  const mentions = (...texts: (string | null)[]) =>
+    matchConcepts(texts.filter(Boolean).join('\n'), named).size > 0;
+  const [sourceRows, convRows, examRows] = await Promise.all([
+    db.getAllAsync<{ kind: 'notebook' | 'document'; ref_id: string; title: string; text: string }>(
+      `SELECT s.kind, s.ref_id, s.title, c.text FROM sources s JOIN source_chunks c ON c.source_id = s.id
+       WHERE c.text LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\' LIMIT ${CANDIDATES}`,
       [like, like],
     ),
-    db.getAllAsync<{ id: string; title: string }>(
-      `SELECT DISTINCT a.id, a.title FROM ai_conversations a LEFT JOIN ai_messages m ON m.conversation_id = a.id
-       WHERE a.title LIKE ? ESCAPE '\\' OR m.content LIKE ? ESCAPE '\\' ORDER BY a.updated_at DESC LIMIT 6`,
+    db.getAllAsync<{ id: string; title: string; content: string | null }>(
+      `SELECT a.id, a.title, m.content FROM ai_conversations a LEFT JOIN ai_messages m ON m.conversation_id = a.id
+       WHERE a.title LIKE ? ESCAPE '\\' OR m.content LIKE ? ESCAPE '\\' ORDER BY a.updated_at DESC LIMIT ${CANDIDATES}`,
       [like, like],
     ),
-    db.getAllAsync<{ id: string; title: string }>(
-      `SELECT DISTINCT p.id, p.title FROM practice_exams p JOIN questions q ON q.exam_id = p.id
-       WHERE q.prompt LIKE ? ESCAPE '\\' OR (q.topic_id IS NOT NULL AND q.topic_id = ?) LIMIT 6`,
-      [like, concept.topicId ?? ''],
+    db.getAllAsync<{ id: string; title: string; prompt: string; topical: number }>(
+      `SELECT p.id, p.title, q.prompt, (q.topic_id IS NOT NULL AND q.topic_id = ?) AS topical
+       FROM practice_exams p JOIN questions q ON q.exam_id = p.id
+       WHERE q.prompt LIKE ? ESCAPE '\\' OR (q.topic_id IS NOT NULL AND q.topic_id = ?) LIMIT ${CANDIDATES}`,
+      [concept.topicId ?? '', like, concept.topicId ?? ''],
     ),
   ]);
+  const sources = uniqueBy(
+    sourceRows.filter((r) => mentions(r.title, r.text)),
+    (r) => `${r.kind}:${r.ref_id}`,
+  ).slice(0, 12);
+  const convs = uniqueBy(convRows.filter((r) => mentions(r.title, r.content)), (r) => r.id).slice(0, 6);
+  const exams = uniqueBy(examRows.filter((r) => r.topical || mentions(r.prompt)), (r) => r.id).slice(0, 6);
   const lab = CATALOGUE.filter(
     (e) => matchConcepts(`${e.title}\n${e.summary}`, [{ id: concept.id, name: concept.name }]).size,
   ).map((e) => ({

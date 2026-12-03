@@ -26,7 +26,7 @@ import type { Evidence } from './types';
  * - Work that was not independent raises guess by 0.20.
  * - Guess is capped at 0.60.
  * - Slip scales with difficulty: slip = pS * (0.5 + difficulty), so a hard
- *   item (1.0) doubles slip to 0.15 and an easy one (0) halves it to 0.05;
+ *   item (1.0) raises slip by half to 0.15 and an easy one (0) halves it to 0.05;
  *   unknown difficulty counts as 0.5 (slip = pS). Slip is capped at 0.30.
  *
  * Partial outcomes (partial credit, a "Hard" flashcard rating) are treated as

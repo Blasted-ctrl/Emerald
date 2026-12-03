@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
+import { useTheme } from '@/theme/ThemeProvider';
 import { fontFamily } from '@/theme/tokens';
 
 import type { TextElement } from '../types';
@@ -29,6 +30,7 @@ export function TextLayer({ pages, offsets, visible, controller, tx, ty, scale, 
     transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
   }));
   const selected = controller.selection;
+  const { colors } = useTheme();
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.layer, { transformOrigin: 'top left' }, transform]}>
@@ -65,6 +67,7 @@ export function TextLayer({ pages, offsets, visible, controller, tx, ty, scale, 
           style={[
             styles.editor,
             {
+              borderColor: colors.primary,
               left: editing.element.x - 4,
               top: (offsets[editing.index] ?? 0) + editing.element.y - 4,
               width: editing.element.width + 8,
@@ -102,7 +105,6 @@ const styles = StyleSheet.create({
   editor: {
     position: 'absolute',
     borderWidth: 1.5,
-    borderColor: '#10B981',
     borderRadius: 4,
     backgroundColor: 'rgba(255,255,255,0.92)',
     padding: 4,

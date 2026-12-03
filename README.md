@@ -18,7 +18,7 @@ offline. The only features that reach the network are the AI ones (tutor,
 generated cards and exams, AI grading), they go only to an AI server you run
 yourself, and only with material you explicitly choose to send.
 
-- **Status:** Phase 5 (calendar, reminders, study plans, analytics, backup) complete. See [ROADMAP.md](ROADMAP.md) for the full checklist.
+- **Status:** Phases 1 to 5 complete, plus the learning, Lab, Studio and workspace work in the unified backlog. Next: a session on the tablet and the production APK. Progress per requirement is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 - **Stack:** Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Expo Router · Reanimated 4 · Gesture Handler 3 · Skia · SQLite · Zustand · ts-fsrs · marked + MathJax · a dependency-free Node server for OpenAI, Anthropic, Gemini, OpenRouter and Ollama
 
 ## Contents
@@ -39,6 +39,7 @@ yourself, and only with material you explicitly choose to send.
 - [Design system](#design-system)
 - [Testing and quality checks](#testing-and-quality-checks)
 - [Known limitations](#known-limitations)
+- [Documentation](#documentation)
 
 ## What works today
 
@@ -60,10 +61,18 @@ yourself, and only with material you explicitly choose to send.
 | **Notebooks** | Handwritten notes on a continuous, zoomable page stack. Pressure-sensitive pen, pencil and highlighter; whole-stroke and partial erasers; lasso select to move, resize, recolour or delete; text boxes; lines, rectangles and ellipses; undo and redo. Seven papers: blank, lined, grid, dotted, engineering, Cornell, isometric. Add, duplicate, reorder and delete pages; change paper per page. Everything saves as you write. Export to a vector PDF. |
 | **Documents** | Import PDFs from the Android file picker (the original is copied, never changed). Continuous scrolling with pinch-zoom, page thumbnails, bookmarks, text search, resume where you left off. Switch to annotate mode to write, highlight and add text on the pages; annotations are stored separately and export into an annotated PDF that keeps the original pages sharp and searchable. |
 | **Split view** | Any two of a document, a notebook and the AI tutor side by side with a draggable divider, from the editor's header. |
-| **AI Tutor** | Conversations with twenty modes in four groups (Learn, Practice, Check, Create), including Guided learning (hints, never the full answer unless you ask), Problem-first discovery, First principles, Why am I stuck (one diagnostic question at a time), Bridge builder, Invent it yourself, Active recall, Teach it back, Check my work (finds the earliest consequential mistake), an applied scenario with a staged rubric, Exam prep, Summarize and Study guide. The tutor prompt is versioned (2.0.0) and treats attached material as untrusted data. Answers stream in and render Markdown, LaTeX (inline and display), code blocks and tables. Attach PDF pages, notebook pages (sent as images, so handwriting is read) and photos; a notice lists exactly what will be sent before you press send, and answers cite only real `[Title, page N]` markers. Stop, retry, errors with a retry button, history, and per-message token counts. Turn any answer into flashcards or save it as a study guide. Each course has its own tutor tab. |
+| **AI Tutor** | Conversations with twenty modes in four groups (Learn, Practice, Check, Create), including Guided learning (hints, never the full answer unless you ask), Problem-first discovery, First principles, Why am I stuck (one diagnostic question at a time), Bridge builder, Invent it yourself, Active recall, Teach it back, Check my work (finds the earliest consequential mistake), an applied scenario with a staged rubric, Exam prep, Summarize and Study guide. The tutor prompt is versioned (2.1.0) and treats attached material as untrusted data. Answers stream in and render Markdown, LaTeX (inline and display), code blocks and tables. Attach PDF pages, notebook pages (sent as images, so handwriting is read) and photos; a notice lists exactly what will be sent before you press send, and answers cite only real `[Title, page N]` markers. Stop, retry, errors with a retry button, history, and per-message token counts. Turn any answer into flashcards or save it as a study guide. Each course has its own tutor tab. |
 | **Flashcards** | Decks per course, cards with Markdown/LaTeX and an image per side, FSRS-7 scheduling (ts-fsrs) with Again/Hard/Good/Easy showing each next interval, learning steps, 20 new cards per deck per day, undo, review history, mastery (new, learning, young, mastered) and 30-day recall. Generate cards with AI from selected PDF or notebook pages, or from a tutor answer; drafts open for editing before anything is saved. |
 | **Practice exams** | Write exams with multiple choice (single or select-all), true/false, short answer, maths (numeric with tolerance, fractions, `pi`), code and handwritten (S Pen) questions, or generate them with AI from your material. Take them untimed or timed, in Practice mode (check as you go) or Simulation (answers hidden until submit); answers autosave and an unfinished attempt resumes. Deterministic grading on the device, AI grading for free-form answers and handwriting, manual override on every question, attempt history and retakes. **Weak topics** ranks topics by accuracy across all graded answers. |
 | **Settings** | Name, light/dark/system theme, week start, daily and weekly goals, focus defaults, default paper, pen colour and width, finger drawing, S Pen side-button action, AI server address and access token, model choice (fast/standard/best), AI provider (Auto or a specific one) and model override, privacy (Any provider / Local only), the model that gave the last answer, AI usage this month, reminders, backup and restore, data export, semesters, schema info. |
+| **Learning** | A knowledge map of concepts with typed links you accept or reject, learning evidence and mastery, a mistake journal with reassessment, recall covers on notes, a formula and theorem library, an offline "Why am I stuck" diagnosis, Check my maths, drills, daily challenges and exam campaigns, the Exam Command Center with syllabus import and blueprints, and smart sessions of 5 to 60 minutes. Home suggests one next step with the reason it was chosen. |
+| **Progress** | XP with daily caps, ranks, quests, achievements, a profile and a portfolio timeline of kept work. |
+| **Lab** | Deterministic simulations across maths, physics, circuits, signals, algorithms and computer systems, Prediction Lab (predict, then run), and the Code Lab: an editor, sandboxed JavaScript runs with time limits and Stop, and saved snippets. |
+| **Lessons and Studio** | Interactive lessons you can save, resume, edit and place on notebook pages. The Studio turns sources into guides, formula sheets, glossaries, FAQs, mind maps, comparisons and audio lessons. |
+| **Sources and Ask** | PDFs and notes are indexed for retrieval with citations; Ask Emerald answers about a selection, page, notebook or folder in a layer that never overwrites ink. Optional live assistance is off by default. |
+| **Connections** | From a note, document, conversation, practice exam, Lab simulation or concept: the concepts it touches, how they link, and your other work that uses them. |
+| **Personalisation** | Tutor preferences (depth, rigour, approach, examples and more) and learner observations you can read, edit, dismiss, export and delete. A preview shows exactly what the tutor receives. |
+| **Workspaces** | Saved split layouts from templates, with the divider position and quick tools remembered. |
 | **Navigation** | Collapsible sidebar on tablets (≥768 dp wide); bottom bar plus a "More" sheet on phones. Android back returns to Overview from any destination. |
 
 Nothing in the app is a decorative button that does nothing.
@@ -368,6 +377,8 @@ emerald/
 
 ## Architecture
 
+The short version follows; the full picture is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```
 Screen (features/*)  ──reads──▶  useQuery(fetcher, tables)  ──▶  repositories  ──▶  SQLite
         │                                ▲
@@ -444,100 +455,45 @@ only; photos are never stored).
 
 ## Design system
 
-Emerald should feel like a calm desk, not a dashboard template.
-
-- **Colour:** quiet ink/paper neutrals (`#0D1117`/`#161B22` dark, `#F6F8F7`/`#FFFFFF`
-  light). Emerald is used sparingly: the primary action, the selection, and the
-  figure that matters. In light mode the primary button uses deep emerald
-  `#047857` so white text passes contrast; in dark mode `#10B981` carries dark text.
-- **Signature detail:** each course's colour appears as a narrow binder-divider
-  tab on the leading edge of anything that belongs to it, and nowhere else.
-- **Type:** Inter for the interface (400/500/600), JetBrains Mono for figures,
-  times and counts with tabular digits so numbers never shift.
-- **Spacing and shape:** 4 pt grid; radii 6/10/14/18 with nested radii kept concentric.
-- **Motion:** one easing curve, 140–360 ms, a 0.97 press scale, one short staggered
-  entrance on Overview. Reduced-motion settings are respected.
-- **Touch:** controls are at least 40–44 dp with extended hit areas; every
-  icon-only control has an accessibility label.
-
-Tokens live in [`src/theme/tokens.ts`](src/theme/tokens.ts) and
-[`src/theme/colors.ts`](src/theme/colors.ts).
+Emerald should feel like a calm desk, not a dashboard template: ink and paper
+neutrals, one accent colour used sparingly (Emerald by default, or teal, sky,
+amber or rose), Inter for the interface and JetBrains Mono for figures, a 4 pt
+grid, and each course's colour as a narrow binder tab on anything that belongs
+to it. Full tokens and rules: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 ## Testing and quality checks
 
 ```bash
-npm run typecheck   # tsc --noEmit (strict)
-npm run lint        # ESLint (expo config + React Compiler rules) + Prettier compatibility
-npm test            # Jest
-npm run check       # all three
-npx expo-doctor     # SDK and dependency health
+npm run check       # typecheck, lint and Jest
+cd server; npm test # the AI server's own tests
 ```
 
-The repository tests run the real migrations and SQL against Node's built-in
-SQLite, covering cascade/unfile behaviour on course deletion, ordering, search
-escaping, settings validation, study-time aggregation across midnight, notebook
-page ordering and duplication, and ink storage for notebooks and PDFs. The focus
-timer is tested as a pure state machine. The ink engine is tested for encoding,
-hit-testing, partial erase, lasso, outlines, paper geometry, the viewport and
-undo history; the PDF export test checks that exported ink lands where it was
-written on the page.
-
-Phases 3 and 4 added tests for the stream parser (events split at every byte),
-the Markdown/LaTeX renderer (math extraction, currency, unfinished formulas while
-streaming, TeX → SVG), the tutor and usage repositories, page-range parsing,
-flashcards (queue order, daily new-card limit, review and exact undo, stats,
-AI card cleaning), and practice exams (grading for every question type, partial
-credit, numeric tolerance, attempts, overrides, weak-topic maths, cleaning of
-AI-generated questions). The server has its own 169 tests (`cd server; npm test`)
-against a fake OpenAI and stubbed `fetch` for every provider (streaming, JSON,
-errors, aborts), plus routing (Local only never reaches the cloud), budget and
-retry rules.
-
-Phase 5 added tests for repeat rules (intervals, weekdays, month ends, deleted
-occurrences, daylight-saving changes), the day-view layout, the study-plan slot
-finder and its topic fallback, analytics (periods, streaks, deltas, goals,
-midnight-spanning sessions, DST) and backup (manifest validation, checksums,
-path remapping between installs, CSV escaping, and full backup → restore → undo
-round trips with simulated crashes).
-
-Phase 6 so far added AI client failure tests (unreachable server, bad token,
-rate limit, oversized request, missing OpenAI key, upstream errors, a stream that
-reports an error, drops or goes silent, and stopping) and a performance budget
-for the handwriting engine on a dense page (1,500 strokes, about 90,000 points:
-outlines in ~36 ms and storage round trip in ~43 ms on a desktop CPU; the eraser's
-hit test per move is far below a frame). 342 app tests in total.
+1,195 app tests in 110 suites and 181 server tests. Repository tests run the real
+migrations and SQL against Node's built-in SQLite; performance budgets cover the
+handwriting engine and the Connections view. Details: [TESTING.md](TESTING.md).
 
 ## Known limitations
 
-- **Not yet run on a physical Galaxy Tab S10 or S Pen.** Phases 1 and 2 were verified
-  with the automated checks and on an Android 16 tablet emulator with injected stylus
-  input. Real pen pressure, writing latency and palm behaviour still need a session on
+- **Not yet run on a physical Galaxy Tab S10 or S Pen.** Pen pressure and latency,
+  the side-button eraser, audio, backups and the Code Lab sandbox need a session on
   the tablet.
-- The S Pen side-button eraser could not be tried on the emulator (it cannot press
-  a pen button); it is built from Android's and Samsung's documented event codes and
-  needs a check with the real pen. No hover cursor yet.
-- AI features were verified end to end on the emulator against the real Emerald
-  server with a stand-in for OpenAI, not against OpenAI itself. Where OpenAI reports
-  token usage in streamed answers is read defensively; if it differs, usage shows as
-  zero rather than breaking anything.
-- Anthropic, Gemini, OpenRouter and Ollama are implemented from their documented
-  APIs and tested only against stubbed responses; none has been called live yet.
-  Their default model ids may need overriding in `server/.env`.
-- Photos attached to a tutor message are sent once and not stored, so retrying that
-  answer after an app restart goes without them.
-- Flashcard and exam keyboard shortcuts work in the web preview only.
-- Text search finds the page and shows a snippet; it does not highlight the match on
-  the page. Search needs Android 15+ (text extraction) and a PDF with a text layer.
-- Annotated export skips annotations on rotated PDF pages (it reports how many).
-- Text boxes use the standard PDF font on export, so characters outside Latin-1
-  (for example ∫ or ✓) export as `?`.
-- On Android 14+, exact-time notifications need the exact-alarm permission, which
-  is not requested yet, so a focus-end notification can arrive slightly late.
-  The timer itself is always correct.
-- Keyboard shortcuts are not wired up yet.
-- Backup and restore are tested against a simulated device (real SQLite files and
-  folders) but not yet on the tablet; make a backup and check it before relying on it.
-- Phase 5 screens were checked in the browser preview at tablet size, not on the
-  tablet; reminders and backup need the Android app.
+- **The AI has not been called live.** The five provider adapters are tested
+  against stubbed responses; a real call needs your key in `server/.env`.
+- **The next APK needs a rebuild** for `expo-clipboard`, `expo-speech` and
+  `react-native-webview`.
 
-See [ROADMAP.md](ROADMAP.md) for the complete list.
+The full list, with workarounds: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## Documentation
+
+| File | What it covers |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, data flow, database migrations, AI path, sandbox, backup |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Colour, type, spacing, motion, components, accessibility |
+| [LEARNING_ENGINE.md](LEARNING_ENGINE.md) | Scheduling, mastery, mistakes, planners, progression, personalisation |
+| [AI_PROVIDER_GUIDE.md](AI_PROVIDER_GUIDE.md) | Setting up the AI server and providers |
+| [TESTING.md](TESTING.md) | Commands, what the tests cover, performance budgets |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | What is unverified, unbuilt or limited |
+| [RESEARCH.md](RESEARCH.md) | The learning-science references behind the features |
+| [CHANGELOG.md](CHANGELOG.md) | Changes by version |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Status of every requirement |

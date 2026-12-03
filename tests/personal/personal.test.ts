@@ -102,6 +102,8 @@ describe('what the tutor receives', () => {
     expect(block).not.toContain('Private note');
     expect(block).not.toContain('Signals only');
     expect(personalisationBlock(DEFAULT_PREFERENCES, list, 'sig')).toContain('Signals only');
+    // A conversation with no course gets only the notes not tied to a course.
+    expect(personalisationBlock(DEFAULT_PREFERENCES, list)).not.toContain('Signals only');
     expect(
       personalisationBlock({ ...DEFAULT_PREFERENCES, useObservations: false }, list),
     ).toBeNull();
