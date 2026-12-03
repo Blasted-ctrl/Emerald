@@ -329,7 +329,7 @@ emerald/
 │   │   ├── planner/       Exam study plans: free-slot finder and AI session topics
 │   │   ├── analytics/     Analytics metrics (pure) and SVG charts
 │   │   ├── backup/        Backup and restore card
-│   │   ├── search/  settings/  navigation/  planned/
+│   │   ├── search/  settings/  navigation/
 │   ├── components/rich/   Markdown + LaTeX renderer (marked tokens → RN, MathJax TeX → SVG, no WebView)
 │   ├── database/
 │   │   ├── client.ts      Opens SQLite, enables foreign keys/WAL, runs migrations
@@ -485,7 +485,14 @@ occurrences, daylight-saving changes), the day-view layout, the study-plan slot
 finder and its topic fallback, analytics (periods, streaks, deltas, goals,
 midnight-spanning sessions, DST) and backup (manifest validation, checksums,
 path remapping between installs, CSV escaping, and full backup → restore → undo
-round trips with simulated crashes). 328 app tests in total.
+round trips with simulated crashes).
+
+Phase 6 so far added AI client failure tests (unreachable server, bad token,
+rate limit, oversized request, missing OpenAI key, upstream errors, a stream that
+reports an error, drops or goes silent, and stopping) and a performance budget
+for the handwriting engine on a dense page (1,500 strokes, about 90,000 points:
+outlines in ~36 ms and storage round trip in ~43 ms on a desktop CPU; the eraser's
+hit test per move is far below a frame). 342 app tests in total.
 
 ## Known limitations
 
@@ -514,8 +521,6 @@ round trips with simulated crashes). 328 app tests in total.
 - Keyboard shortcuts are not wired up yet.
 - Backup and restore are tested against a simulated device (real SQLite files and
   folders) but not yet on the tablet; make a backup and check it before relying on it.
-- Semester start and end dates cannot be set yet, so Analytics uses the last 90
-  days instead of "this semester".
 - Phase 5 screens were checked in the browser preview at tablet size, not on the
   tablet; reminders and backup need the Android app.
 

@@ -101,11 +101,13 @@ Legend: `[x]` done and verified · `[~]` partly done (see note) · `[ ]` not sta
 ## Phase 6 — QA and deployment
 
 - [ ] Persistence, offline and lifecycle tests on device
-- [ ] Portrait/landscape pass on the Tab S10
-- [ ] Large-PDF and handwriting performance profiling
-- [ ] API failure handling
-- [ ] Backup/restore round trip
+- [~] Portrait/landscape pass: done in the browser preview at phone (390×844), tablet portrait (800×1280) and tablet landscape (1280×800). Screens now choose one or two columns from the space beside the sidebar instead of the device class, which fixed content running off the edge and squeezed columns in portrait. Still to do on the Tab S10 itself
+- [~] Performance: handwriting engine budget test on a dense page passes with a wide margin; large-PDF rendering and real writing latency still need the tablet
+- [x] API failure handling: every AI server failure maps to a clear message with retry (unreachable, bad token, rate limit, too large, no OpenAI key, upstream error, mid-stream error or drop), and a stream that goes silent for 45 s (PC asleep, Wi-Fi lost) now stops with a clear message instead of hanging
+- [~] Backup/restore round trip: tested on a simulated device with real SQLite files and folders; still to do on the tablet
 - [ ] Production APK installed on the tablet; update-in-place verified
+- [x] Semester start and end dates in Settings (Analytics shows "this semester")
+- [x] Copy pass: no leftover "coming in Phase N" text, the unused placeholder screen removed
 
 ---
 
