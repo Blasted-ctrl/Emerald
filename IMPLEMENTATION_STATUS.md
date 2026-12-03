@@ -1,0 +1,187 @@
+| 2.5 | Reduced motion respected everywhere | ✅ | Reanimated animations follow the system setting by default; press scale and dashboard/flashcard entrances check it explicitly || 2.4 | Original geometric faceted icon (SVG) + adaptive Android icon | ✅ | assets/brand/*.svg (emerald-cut gem, 8 crown facets + table); rendered PNGs; same mark in the sidebar || 2.3 | Palette dark #101412/#191F1C, light #F7F9F7/white; custom accents; independent paper colours | ✅ | 5 accents (contrast-tested ≥4.5:1, tests/theme/contrast.test.ts); paper tones white/ivory/mint/grey || 2.2 | IA Home/Notes/Study/Lab/Knowledge/Profile + Settings; open straight into notes | 🟡 | Sidebar regrouped (Home, Notes, Documents · Study · You); "Open on Notes" setting. Lab, Knowledge, Profile join as they are built |# Emerald implementation status
+
+This is the single backlog for all four Emerald directives:
+
+| Directive | Covers |
+|---|---|
+| D1 | Initial implementation |
+| D2 | Master directive |
+| D3 | Advanced learning |
+| D4 | Connected intelligence |
+
+Overlapping requirements are merged into one row, and the row names every directive it comes from. Rows are in build order: D1 first, then the D2 milestones with the D3 and D4 work slotted in where it depends on them.
+
+**Status codes**
+
+| Code | Meaning |
+|---|---|
+| ✅ | Works end to end: real stored data, error and empty states, tests |
+| 🟡 | Partly done. The note says what is missing |
+| ⬜ | Not started |
+| ⛔ | Blocked by hardware, credentials or permissions. The note names the blocker |
+
+A row is never marked ✅ just because a screen exists.
+
+**Test baseline:** run `npm run check` (typecheck, lint, Jest). The suite counts for each row are in the git history and in TESTING.md.
+
+---
+
+## D1 — Initial implementation
+
+| # | Requirement | Status | Notes / limits |
+|---|---|---|---|
+| 1.1 | Expo/RN, TS strict, Router, Reanimated, RNGH, Skia, SQLite, FS, DocumentPicker, Zustand | ✅ | SDK 58 |
+| 1.2 | Brand colours, light/dark/system, typography, compact controls, collapsible sidebar, safe areas, Lucide | ✅ | D2 palette applied in M1 (row 2.3) |
+| 1.3 | Global search | ✅ | Extended to folders, tags, formulas and concepts in later milestones |
+| 1.4 | Dashboard on real data | ✅ | |
+| 1.5 | Courses: CRUD/archive, workspace tabs | ✅ | |
+| 1.6 | Notebook ink: pressure, tool type, palm rejection, tools, erasers, undo, lasso, text, shapes, zoom, pages, templates, autosave, PDF export | ✅ | ⛔ Real S Pen latency and pressure need the tablet |
+| 1.7 | Stylus hover cursor | ⛔ | Needs a hover-capable device to verify. Native hover events are not wired yet |
+| 1.8 | PDF: import, lazy render, scroll, zoom, bookmarks, search, thumbnails, annotations, export, split | ✅ | Search does not highlight the match on the page |
+| 1.9 | AI: streaming, history, stop/retry, usage, Markdown/LaTeX/code/tables, image analysis, citations, offline errors | ✅ | ⛔ Never run against real OpenAI (needs the user's key) |
+| 1.10 | Exams: all question types, timed, grading, history, weak topics | ✅ | |
+| 1.11 | Flashcards: FSRS, decks, images, maths, AI | ✅ | |
+| 1.12 | Calendar, recurring events, reminders, AI study plans | ✅ | |
+| 1.13 | Focus: Pomodoro, stopwatch, custom, timestamps, history | ✅ | |
+| 1.14 | Analytics | ✅ | Readiness is not shown (no defined methodology yet, see 2.40) |
+| 1.15 | Settings, backup/restore/export | ✅ | |
+| 1.16 | Keyboard shortcuts | ⬜ | Planned with the command palette (3.40) |
+| 1.17 | EAS profiles, signed APK, docs | ✅ | 0.3.0-3 built. ⛔ Install on the tablet is for the user to do |
+
+## D2 — Master directive
+
+### M1 Foundation: docs, palette, navigation, icon, motion
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.1 | Docs: ARCHITECTURE, DESIGN_SYSTEM, LEARNING_ENGINE, AI_PROVIDER_GUIDE, RESEARCH, TESTING, KNOWN_ISSUES, CHANGELOG (plus COMPETITIVE_ANALYSIS from D3) | ⬜ | |
+| 2.2 | Information architecture: Home, Notes, Study, Lab, Knowledge, Profile, Settings; option to open straight into Notes | ⬜ | Existing screens are regrouped, nothing is removed |
+| 2.3 | Palette: dark #101412/#191F1C, light #F7F9F7/white, custom accents, independent paper colours | ⬜ | |
+| 2.4 | Original geometric faceted app icon (SVG) and adaptive Android icon | ⬜ | |
+| 2.5 | Reduced motion respected everywhere | ⬜ | |
+
+### M2 Daily-use notes
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.6 | Nested coloured folders with counts and breadcrumb | ⬜ | |
+| 2.7 | All / recent / favourites / tags / search filters | ⬜ | |
+| 2.8 | Grid/list views, density, sort | ⬜ | |
+| 2.9 | Bulk select: move, duplicate, rename, trash | ⬜ | |
+| 2.10 | Trash with restore and explicit permanent delete | ⬜ | |
+| 2.11 | Cached real thumbnails; virtualised lists for hundreds of notes | 🟡 | Paper previews exist; ink thumbnails are not cached yet |
+| 2.12 | Bulk PDF/image import with hash deduplication | ⬜ | |
+| 2.13 | Images on notebook pages | ⬜ | |
+| 2.14 | Lasso rotate and duplicate; pen presets | 🟡 | Move, resize and recolour exist |
+| 2.15 | Ask Emerald on a selection, page, notebook or folder, shown in a separate suggestion layer that never overwrites ink | ⬜ | |
+| 2.16 | Optional live assistance, off by default, debounced | ⬜ | Depends on 2.15 |
+| 2.17 | Native MotionEvent historical samples, GPU ink | 🟡 | RNGH provides the samples. ⛔ Latency must be measured on the device |
+
+### M3 AI, providers, RAG
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.18 | Versioned tutor system prompt (D2 text plus D4 expansion) | ⬜ | |
+| 2.19 | 12 tutor modes, including applied-scenario partial-credit rubric | 🟡 | 8 modes exist |
+| 2.20 | Modular providers: OpenAI, Anthropic, Gemini, OpenRouter, Ollama on the companion server | ⬜ | ⛔ Live calls need the user's keys; adapters are tested against local stand-ins |
+| 2.21 | Routing by capability, manual override, active model shown, budgets, no privacy-violating fallback | ⬜ | |
+| 2.22 | Companion pairing, authentication and rate limits; Tailscale evaluated | 🟡 | Token auth and rate limits exist; pairing UX and the Tailscale write-up are missing |
+| 2.23 | Sources: chunks, FTS lexical search, embeddings, hybrid retrieval, reranking, citations, provenance | ⬜ | |
+| 2.24 | Context caching versus RAG policy, invalidation, metrics | ⬜ | |
+| 2.25 | Background job queue: priority, dedupe, retry, cancel, progress | ⬜ | |
+| 2.26 | Prompt-injection defences for untrusted source text | 🟡 | Material is wrapped as data; needs explicit rules and tests |
+
+### M4 Lab and sandbox
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.27 | Versioned, validated visualisation schema and trusted renderers | ⬜ | |
+| 2.28 | Plots: 2D function, parametric, polar, with sliders | ⬜ | |
+| 2.29 | Vector fields, phase portraits, ODE solver | ⬜ | |
+| 2.30 | Matrices and transformations, eigenvectors | ⬜ | |
+| 2.31 | Engineering: mass-spring-damper, RC/RL/RLC, signals, logic gates, truth tables, flip-flops, counters, FSMs | ⬜ | |
+| 2.32 | CS: arrays, stacks, queues, linked lists, trees, graphs, hashes, sorting and searching, recursion, DP, LRU | ⬜ | |
+| 2.33 | Play / pause / step / back / reset / speed controls | ⬜ | |
+| 2.34 | Code editor and isolated execution with limits and cancellation | ⬜ | Runs in a sandbox, never AI code on the host |
+| 2.35 | Embeddable blocks in notes | ⬜ | |
+| 2.36 | Manim companion (optional) | ⛔ | Needs Python and Manim on the PC; documented only |
+
+### M5 Learner model and mastery
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.37 | Concepts, typed edges, evidence, mastery tables | ⬜ | |
+| 2.38 | Interpretable model (BKT-style) with uncertainty; unassessed is not the same as weak | ⬜ | |
+| 2.39 | Error taxonomy and user correction | ⬜ | |
+| 2.40 | Seven mastery levels, Unexplored to Mastered; mastery needs transfer plus retention | ⬜ | |
+| 2.41 | Knowledge graph view: zoom, pan, filter, node detail | ⬜ | |
+| 2.42 | Assessment types: explain, derive, spot the error, predict, and others; editable blueprints | 🟡 | Existing question types only |
+| 2.43 | Readiness with uncertainty, no guaranteed grades | ⬜ | |
+| 2.44 | Inspect, edit, export and delete learning data | ⬜ | |
+
+### M6 Progression
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.45 | XP, mastery, currency and rank kept separate, with anti-farming caps | ⬜ | |
+| 2.46 | Ranks Seed to Luminary with original vector emblems | ⬜ | |
+| 2.47 | Profile: avatar, banner, title, emblem, accent, achievements | ⬜ | |
+| 2.48 | Shop of earned cosmetics: no real money, no loot boxes | ⬜ | |
+| 2.49 | Daily and weekly quests, editable and dismissible, no punishment for breaks | ⬜ | |
+| 2.50 | Configurable Home: greeting, objectives, next challenge, quests | 🟡 | Dashboard exists |
+| 2.51 | Rewards after a focus session | ⬜ | |
+
+### M7 Refinement
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 2.52 | Security review, accessibility pass, performance profiles, offline and lifecycle checks | 🟡 | |
+
+## D3 — Advanced learning
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 3.1 | COMPETITIVE_ANALYSIS.md | ⬜ | |
+| 3.2 | Studio: source-linked guides, formula sheets, glossaries, FAQs, mind maps, comparisons; settings; cached; regenerate | 🟡 | Study guides exist |
+| 3.3 | Audio lessons and podcasts: scripts first, then TTS playback with chapters, speed, transcript | ⬜ | Device TTS. Remote TTS needs a key |
+| 3.4 | Lecture Time Machine: recording indicator, timestamped ink, replay, tap ink to seek | ⬜ | ⛔ Microphone behaviour needs the device |
+| 3.5 | Syllabus extraction, confirmed before anything is created, deduplicated | ⬜ | |
+| 3.6 | Exam Command Center | 🟡 | Exam detail and study plans exist |
+| 3.7 | Strategy recognition practice, tracked separately from execution | ⬜ | |
+| 3.8 | Mathematical literacy drills | ⬜ | |
+| 3.9 | Discovery mode (problem first) | ⬜ | Tutor mode, 2.19 |
+| 3.10 | Prediction Lab: predict, simulate, compare, explain | ⬜ | Uses Lab engines |
+| 3.11 | Mistake Journal: verified versus suspected, reassessment | ⬜ | |
+| 3.12 | Why Am I Stuck: one diagnostic question at a time | ⬜ | |
+| 3.13 | Recall Overlay on notes | ⬜ | |
+| 3.14 | Infinite canvas | ⬜ | |
+| 3.15 | Bidirectional links and backlinks | ⬜ | |
+| 3.16 | Lab expansion: Fourier, Taylor, convolution, op amps, filters, CPU and cache, memory | ⬜ | |
+| 3.17 | Maths verification: equivalence, derivatives, solving, units | ⬜ | |
+| 3.18 | Interactive lesson schema: save, resume, edit | ⬜ | |
+| 3.19 | Portfolio | ⬜ | |
+| 3.20 | Formula and theorem library | ⬜ | |
+| 3.21 | Smart sessions of 5, 15, 30 or 60 minutes | ⬜ | |
+| 3.22 | Confidence calibration | ⬜ | |
+| 3.23–3.39 | Notes QoL: favourite pens, eyedropper, scribble erase, shape snap, ruler, laser, page bookmarks, outline, hyperlinks, multi-note tabs, recently closed, session restore, covers, stamps, version history, S Pen actions | ⬜ | Taken in small slices |
+| 3.40 | Command palette and keyboard shortcuts | ⬜ | |
+| 3.41 | Saved workspaces | ⬜ | |
+| 3.42 | AI personalisation preferences; inspectable observations | ⬜ | |
+| 3.43 | Prompt versioning and an evaluation suite | ⬜ | |
+| 3.44 | Daily challenges, campaigns | ⬜ | With M6 |
+| 3.45 | Scheduled and incremental backups, restore preview, Markdown and graph export | 🟡 | Manual full backup exists |
+| 3.46 | Private sync between devices | ⬜ | Optional; large scope |
+
+## D4 — Connected intelligence
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 4.1 | Typed edges with explanation, evidence, confidence and references | ⬜ | Shares tables with 2.37 |
+| 4.2 | Explore connections from notes, tutor, assessments and simulations | ⬜ | |
+| 4.3 | Concept Translator (representations) | ⬜ | |
+| 4.4 | Bridge Builder | ⬜ | Tutor mode plus prompt |
+| 4.5 | Build It projects with milestones, hints and tests | ⬜ | |
+| 4.6 | Reverse Engineering, What If, Concept DNA | ⬜ | |
+| 4.7 | Interactive audio: pause and ask the tutor about the current segment | ⬜ | With 3.3 |
+| 4.8 | Invent It Yourself, with history labelled as documented or hypothetical | ⬜ | |
+| 4.9 | Tutor prompt expansion | ⬜ | With 2.18 |

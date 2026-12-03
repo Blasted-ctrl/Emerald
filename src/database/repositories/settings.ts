@@ -2,7 +2,10 @@ import { DEFAULT_SETTINGS, type AppSettings } from '@/types/models';
 
 import type { SqlDatabase } from '../types';
 
-type SettingRow = { key: string; value: string };
+const ACCENTS = ['emerald', 'teal', 'sky', 'amber', 'rose'] as const;
+const PAPER_TONES = ['white', 'ivory', 'mint', 'grey'] as const;
+
+type SettingRow ={ key: string; value: string };
 
 /**
  * Settings are stored one key per row as JSON. Unknown or malformed values
@@ -77,6 +80,11 @@ export function mergeSettings(stored: Record<string, unknown>): AppSettings {
   if (typeof s.sidebarCollapsed === 'boolean') out.sidebarCollapsed = s.sidebarCollapsed;
   if (typeof s.currentSemesterId === 'string' || s.currentSemesterId === null)
     out.currentSemesterId = s.currentSemesterId;
+  if (typeof s.accent === 'string' && (ACCENTS as readonly string[]).includes(s.accent))
+    out.accent = s.accent as AppSettings['accent'];
+  if (typeof s.paperTone === 'string' && (PAPER_TONES as readonly string[]).includes(s.paperTone))
+    out.paperTone = s.paperTone as AppSettings['paperTone'];
+  if (s.startScreen === 'home' || s.startScreen === 'notes') out.startScreen = s.startScreen;
   if (isObject(s.focus)) {
     const f = s.focus;
     if (isPositiveInt(f.workMinutes)) out.focus.workMinutes = f.workMinutes;

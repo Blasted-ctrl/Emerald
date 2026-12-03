@@ -29,7 +29,9 @@ import { useQuery } from '@/hooks/useQuery';
 import { showError } from '@/stores/overlayStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { radius, space } from '@/theme/tokens';
-import type { ThemePreference } from '@/types/models';
+import { ACCENTS } from '@/theme/colors';
+import { PAPER_TONES } from '@/features/ink/paper';
+import type { AccentId, PaperTone, StartScreen, ThemePreference } from '@/types/models';
 import { formatDuration } from '@/utils/date';
 
 export function SettingsScreen() {
@@ -96,7 +98,7 @@ function NameField({ name }: { name: string }) {
       onChangeText={setDraft}
       onBlur={commit}
       onSubmitEditing={commit}
-      placeholder="Used for the Overview greeting"
+      placeholder="Used for the Home greeting"
       returnKeyType="done"
       autoComplete="name"
     />
@@ -104,6 +106,7 @@ function NameField({ name }: { name: string }) {
 }
 
 function AppearanceSection() {
+  const { colors } = useTheme();
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   return (
@@ -120,6 +123,36 @@ function AppearanceSection() {
             { value: 'dark', label: 'Dark' },
           ]}
         />
+        <Row label="Accent" detail="Buttons, selection and key figures">
+          <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel="Accent colour">
+            {(Object.keys(ACCENTS) as AccentId[]).map((id) => (
+              <PressableScale
+                key={id}
+                accessibilityRole="radio"
+                accessibilityLabel={ACCENTS[id].label}
+                accessibilityState={{ selected: settings.accent === id }}
+                onPress={() => update('accent', id).catch(showError)}
+                hitSlop={6}
+                style={[styles.swatchRing, { borderColor: settings.accent === id ? colors.text : 'transparent' }]}
+              >
+                <View style={[styles.swatch, { backgroundColor: colors.scheme === 'dark' ? ACCENTS[id].dark : ACCENTS[id].light }]} />
+              </PressableScale>
+            ))}
+          </View>
+        </Row>
+        <Row label="Open on" detail="The screen Emerald shows when it starts">
+          <View style={{ width: 220 }}>
+            <SegmentedControl<StartScreen>
+              accessibilityLabel="Open on"
+              value={settings.startScreen}
+              onChange={(v) => update('startScreen', v).catch(showError)}
+              options={[
+                { value: 'home', label: 'Home' },
+                { value: 'notes', label: 'Notes' },
+              ]}
+            />
+          </View>
+        </Row>
         <Row label="Week starts on">
           <View style={{ width: 220 }}>
           <SegmentedControl<0 | 1>
@@ -188,6 +221,8 @@ function GoalsSection() {
 }
 
 function InkSection() {
+  const paperTone = useSettingsStore((s) => s.settings.paperTone);
+  const updateSetting = useSettingsStore((s) => s.update);
   const { colors } = useTheme();
   const ink = useInkSettings();
   return (
@@ -220,6 +255,15 @@ function InkSection() {
           ))}
         </View>
       </View>
+      <Divider />
+      <Row label="Paper colour" detail="All notebook pages, separate from the app theme">
+        <SegmentedControl<PaperTone>
+          accessibilityLabel="Paper colour"
+          value={paperTone}
+          onChange={(v) => updateSetting('paperTone', v).catch(showError)}
+          options={(Object.keys(PAPER_TONES) as PaperTone[]).map((t) => ({ value: t, label: PAPER_TONES[t].label }))}
+        />
+      </Row>
       <Divider />
       <Row label="Pen colour">
         <View style={styles.chips}>
@@ -319,6 +363,7 @@ function AboutSection() {
 }
 
 const styles = StyleSheet.create({
+  swatches: { flexDirection: 'row', gap: space[2] },
   columns: { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' },
   stack: { flexDirection: 'column', alignItems: 'stretch' },
   col: { flex: 1, minWidth: 0, alignSelf: 'stretch' },

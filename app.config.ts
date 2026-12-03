@@ -32,7 +32,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
-  backgroundColor: '#0D1117',
+  backgroundColor: '#101412',
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.emerald.study',
@@ -41,7 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.emerald.study',
     versionCode: ANDROID_VERSION_CODE,
     adaptiveIcon: {
-      backgroundColor: '#0D1117',
+      backgroundColor: '#101412',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -68,8 +68,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         image: './assets/splash-icon.png',
         imageWidth: 120,
         resizeMode: 'contain',
-        backgroundColor: '#F6F8F7',
-        dark: { image: './assets/splash-icon.png', backgroundColor: '#0D1117' },
+        backgroundColor: '#F7F9F7',
+        dark: { image: './assets/splash-icon.png', backgroundColor: '#101412' },
       },
     ],
     [

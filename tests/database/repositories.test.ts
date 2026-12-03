@@ -170,6 +170,13 @@ describe('settings', () => {
     expect(merged.focus.workMinutes).toBe(25);
     expect(merged.focus.breakMinutes).toBe(DEFAULT_SETTINGS.focus.breakMinutes);
   });
+
+  it('keeps known accents, paper tones and start screens and rejects others', () => {
+    const ok = mergeSettings({ accent: 'teal', paperTone: 'ivory', startScreen: 'notes' });
+    expect([ok.accent, ok.paperTone, ok.startScreen]).toEqual(['teal', 'ivory', 'notes']);
+    const bad = mergeSettings({ accent: 'violet', paperTone: 'black', startScreen: 'lab' });
+    expect([bad.accent, bad.paperTone, bad.startScreen]).toEqual(['emerald', 'white', 'home']);
+  });
 });
 
 describe('search', () => {

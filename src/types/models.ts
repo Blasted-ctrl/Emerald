@@ -152,6 +152,10 @@ export type DocumentRecord = {
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type AccentId = 'emerald' | 'teal' | 'sky' | 'amber' | 'rose';
+export type PaperTone = 'white' | 'ivory' | 'mint' | 'grey';
+/** Which screen the app opens on. */
+export type StartScreen = 'home' | 'notes';
 
 export type FocusDefaults = {
   workMinutes: number;
@@ -170,6 +174,10 @@ export type AppSettings = {
   sidebarCollapsed: boolean;
   focus: FocusDefaults;
   currentSemesterId: ID | null;
+  accent: AccentId;
+  /** Paper colour for notebook pages, independent of the app theme. */
+  paperTone: PaperTone;
+  startScreen: StartScreen;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -186,4 +194,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     cyclesBeforeLongBreak: 3,
   },
   currentSemesterId: null,
+  accent: 'emerald',
+  paperTone: 'white',
+  startScreen: 'home',
 };

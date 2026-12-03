@@ -1,3 +1,5 @@
+import type { PaperTone } from '@/types/models';
+
 import { PAGE_WIDTH, type PaperTemplate } from './types';
 
 /** Page units per millimetre on an A4-proportioned page (210 mm wide). */
@@ -106,10 +108,18 @@ function addClipped(out: PaperLine[], x1: number, y1: number, x2: number, y2: nu
   out.push({ x1: x1 + t0 * dx, y1: y1 + t0 * dy, x2: x1 + t1 * dx, y2: y1 + t1 * dy, weight: 'minor' });
 }
 
-export const PAPER_COLORS = {
-  paper: '#FFFFFF',
-  minor: '#C9D3DD',
-  major: '#93A3B4',
-  accent: '#E8A4A4',
-  dot: '#A9B5C2',
-} as const;
+export type PaperColors = { paper: string; minor: string; major: string; accent: string; dot: string };
+
+/**
+ * Paper tones, chosen independently of the app theme. All stay light so
+ * every ink colour keeps its contrast; line colours are tuned per tone.
+ */
+export const PAPER_TONES: Record<PaperTone, PaperColors & { label: string }> = {
+  white: { label: 'White', paper: '#FFFFFF', minor: '#C9D3DD', major: '#93A3B4', accent: '#E8A4A4', dot: '#A9B5C2' },
+  ivory: { label: 'Ivory', paper: '#FBF7EC', minor: '#D8D0BC', major: '#AFA58C', accent: '#E3A49A', dot: '#BDB39B' },
+  mint: { label: 'Mint', paper: '#F1F8F4', minor: '#C3D8CD', major: '#8FAE9E', accent: '#E3A4A0', dot: '#A6C0B2' },
+  grey: { label: 'Grey', paper: '#EEF0F2', minor: '#C4CBD2', major: '#8D98A4', accent: '#E0A2A2', dot: '#A4ADB7' },
+};
+
+/** Default (white) paper, used for exports and AI renders so they stay neutral. */
+export const PAPER_COLORS: PaperColors = PAPER_TONES.white;

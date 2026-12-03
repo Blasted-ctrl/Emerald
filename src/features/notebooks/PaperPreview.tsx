@@ -1,6 +1,7 @@
 import { Canvas, Group, Picture, type SkPicture } from '@shopify/react-native-skia';
 import { View } from 'react-native';
 
+import { useSetting } from '@/stores/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { paperPicture } from '../ink/skia';
@@ -19,6 +20,7 @@ export function PagePreview({
   selected?: boolean;
 }) {
   const { colors } = useTheme();
+  const paperTone = useSetting('paperTone');
   const height = (width * A4_HEIGHT) / PAGE_WIDTH;
   const k = width / PAGE_WIDTH;
   return (
@@ -34,7 +36,7 @@ export function PagePreview({
     >
       <Canvas style={{ width, height }} pointerEvents="none">
         <Group transform={[{ scale: k }]}>
-          <Picture picture={paperPicture(template, PAGE_WIDTH, A4_HEIGHT)} />
+          <Picture picture={paperPicture(template, PAGE_WIDTH, A4_HEIGHT, paperTone)} />
           {ink ? <Picture picture={ink} /> : null}
         </Group>
       </Canvas>

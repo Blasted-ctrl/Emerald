@@ -4,7 +4,7 @@ import { useColorScheme } from 'react-native';
 
 import { useSetting } from '@/stores/settingsStore';
 
-import { darkPalette, lightPalette, type Palette } from './colors';
+import { darkPalette, darkPaletteFor, lightPaletteFor, type Palette } from './colors';
 
 type ThemeValue = {
   colors: Palette;
@@ -15,13 +15,14 @@ const ThemeContext = createContext<ThemeValue>({ colors: darkPalette, scheme: 'd
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const preference = useSetting('themePreference');
+  const accent = useSetting('accent');
   const system = useColorScheme();
   const scheme: 'light' | 'dark' =
     preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
 
   const value = useMemo<ThemeValue>(
-    () => ({ scheme, colors: scheme === 'dark' ? darkPalette : lightPalette }),
-    [scheme],
+    () => ({ scheme, colors: scheme === 'dark' ? darkPaletteFor(accent) : lightPaletteFor(accent) }),
+    [scheme, accent],
   );
 
   useEffect(() => {

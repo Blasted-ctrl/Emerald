@@ -41,6 +41,7 @@ import {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { isInkTool, useInkSettings } from '@/stores/inkSettingsStore';
+import { useSetting } from '@/stores/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { EmeraldStylus } from '../../../../modules/emerald-stylus';
@@ -124,6 +125,7 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
 ) {
   const { colors } = useTheme();
   const settings = useInkSettings();
+  const paperTone = useSetting('paperTone');
   const [controller] = useState(() => new InkController());
   useSyncExternalStore(controller.subscribe, controller.getVersion);
 
@@ -777,7 +779,7 @@ export const InkSurface = forwardRef<InkSurfaceHandle, Props>(function InkSurfac
                     <Group key={page.key} transform={[{ translateY: layout.offsets[i]! }]}>
                       <Rect x={-1} y={-1} width={page.width + 2} height={page.height + 2} color={colors.hairlineStrong} />
                       {page.background.kind === 'paper' ? (
-                        <Picture picture={paperPicture(page.background.template, page.width, page.height)} />
+                        <Picture picture={paperPicture(page.background.template, page.width, page.height, paperTone)} />
                       ) : bg ? (
                         <SkiaImage image={bg.image} x={0} y={0} width={page.width} height={page.height} fit="fill" />
                       ) : (

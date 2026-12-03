@@ -19,32 +19,35 @@ export type Destination = {
   href: '/' | `/${string}`;
   label: string;
   icon: LucideIcon;
-  group: 'study' | 'material' | 'insight' | 'system';
+  group: 'main' | 'study' | 'explore' | 'insight' | 'system';
 };
 
 export const DESTINATIONS: readonly Destination[] = [
-  { route: 'index', href: '/', label: 'Overview', icon: LayoutDashboard, group: 'study' },
+  { route: 'index', href: '/', label: 'Home', icon: LayoutDashboard, group: 'main' },
+  { route: 'notebooks', href: '/notebooks', label: 'Notes', icon: NotebookPen, group: 'main' },
+  { route: 'documents', href: '/documents', label: 'Documents', icon: FileText, group: 'main' },
   { route: 'courses', href: '/courses', label: 'Courses', icon: BookOpen, group: 'study' },
+  { route: 'tutor', href: '/tutor', label: 'Tutor', icon: Sparkles, group: 'study' },
+  { route: 'exams', href: '/exams', label: 'Practice', icon: ClipboardCheck, group: 'study' },
+  { route: 'flashcards', href: '/flashcards', label: 'Flashcards', icon: Layers, group: 'study' },
   { route: 'calendar', href: '/calendar', label: 'Calendar', icon: CalendarDays, group: 'study' },
   { route: 'focus', href: '/focus', label: 'Focus', icon: Timer, group: 'study' },
-  { route: 'notebooks', href: '/notebooks', label: 'Notebooks', icon: NotebookPen, group: 'material' },
-  { route: 'documents', href: '/documents', label: 'Documents', icon: FileText, group: 'material' },
-  { route: 'tutor', href: '/tutor', label: 'AI Tutor', icon: Sparkles, group: 'material' },
-  { route: 'exams', href: '/exams', label: 'Practice exams', icon: ClipboardCheck, group: 'material' },
-  { route: 'flashcards', href: '/flashcards', label: 'Flashcards', icon: Layers, group: 'material' },
   { route: 'analytics', href: '/analytics', label: 'Analytics', icon: ChartColumn, group: 'insight' },
   { route: 'settings', href: '/settings', label: 'Settings', icon: Settings, group: 'system' },
 ];
 
+export const NAV_GROUPS = ['main', 'study', 'explore', 'insight'] as const;
+
 export const GROUP_LABELS: Record<Destination['group'], string | null> = {
-  study: null,
-  material: 'Material',
-  insight: 'Insight',
+  main: null,
+  study: 'Study',
+  explore: 'Explore',
+  insight: 'You',
   system: null,
 };
 
 /** Shown in the phone bottom bar; the rest live under "More". */
-export const PHONE_PRIMARY_ROUTES = ['index', 'courses', 'calendar', 'focus'];
+export const PHONE_PRIMARY_ROUTES = ['index', 'notebooks', 'courses', 'calendar'];
 
 export function destinationByRoute(route: string): Destination | undefined {
   return DESTINATIONS.find((d) => d.route === route);

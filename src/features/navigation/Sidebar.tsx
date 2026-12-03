@@ -12,7 +12,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { iconSize, iconStroke, layout, radius, space } from '@/theme/tokens';
 
-import { DESTINATIONS, GROUP_LABELS, type Destination } from './destinations';
+import { DESTINATIONS, GROUP_LABELS, NAV_GROUPS, type Destination } from './destinations';
 
 /** Persistent, collapsible tablet sidebar rendered as the tab navigator's tab bar. */
 export function Sidebar({ state, navigateToTab, insets }: BottomTabBarProps) {
@@ -34,10 +34,10 @@ export function Sidebar({ state, navigateToTab, insets }: BottomTabBarProps) {
     }
   };
 
-  const groups = (['study', 'material', 'insight'] as const).map((g) => ({
+  const groups = NAV_GROUPS.map((g) => ({
     group: g,
     items: DESTINATIONS.filter((d) => d.group === g),
-  }));
+  })).filter((g) => g.items.length > 0);
   const settings = DESTINATIONS.find((d) => d.group === 'system')!;
 
   return (

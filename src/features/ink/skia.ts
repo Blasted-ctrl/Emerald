@@ -1,7 +1,9 @@
 import { BlendMode, PaintStyle, Skia, StrokeCap, type SkCanvas, type SkPaint, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 
 import { strokeOutline } from './outline';
-import { PAPER_COLORS, paperGeometry } from './paper';
+import type { PaperTone } from '@/types/models';
+
+import { PAPER_TONES, paperGeometry } from './paper';
 import type { InkStroke, InkTool, PaperTemplate, TextElement } from './types';
 
 /**
@@ -79,7 +81,14 @@ export function recordStrokes(strokes: readonly InkStroke[], width: number, heig
   return recorder.finishRecordingAsPicture();
 }
 
-export function drawPaper(canvas: SkCanvas, template: PaperTemplate, width: number, height: number): void {
+export function drawPaper(
+  canvas: SkCanvas,
+  template: PaperTemplate,
+  width: number,
+  height: number,
+  tone: PaperTone = 'white',
+): void {
+  const PAPER_COLORS = PAPER_TONES[tone];
   const bg = Skia.Paint();
   bg.setColor(Skia.Color(PAPER_COLORS.paper));
   canvas.drawRect(Skia.XYWHRect(0, 0, width, height), bg);
@@ -109,13 +118,18 @@ export function drawPaper(canvas: SkCanvas, template: PaperTemplate, width: numb
 
 const paperCache = new Map<string, SkPicture>();
 
-export function paperPicture(template: PaperTemplate, width: number, height: number): SkPicture {
-  const key = `${template}|${width}|${height}`;
+export function paperPicture(
+  template: PaperTemplate,
+  width: number,
+  height: number,
+  tone: PaperTone = 'white',
+): SkPicture {
+  const key = `${template}|${width}|${height}|${tone}`;
   let pic = paperCache.get(key);
   if (!pic) {
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, width, height));
-    drawPaper(canvas, template, width, height);
+    drawPaper(canvas, template, width, height, tone);
     pic = recorder.finishRecordingAsPicture();
     paperCache.set(key, pic);
   }
