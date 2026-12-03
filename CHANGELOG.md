@@ -4,9 +4,9 @@ Notable changes to Emerald, newest first. Versions follow `package.json`; the
 Android version code is in `app.config.ts`. Dates are when the work landed on
 `main`.
 
-## Unreleased
+## 0.4.0 — 2026-12-03
 
-Everything after 0.3.0. It needs a new development build or APK, because it
+Version code 4. It needs a new development build or APK, because it
 adds native modules (`expo-clipboard`, `expo-speech`, `react-native-webview`).
 
 ### Learning

@@ -107,6 +107,14 @@ Found while documenting [LEARNING_ENGINE.md](LEARNING_ENGINE.md); none loses dat
   `duration.enter`) are unused; the Overview entrance, sheets and toasts use
   their own timings. `innerRadius()` is unused.
 
+## Permissions
+
+The APK (0.4.0, same as 0.3.0) declares `SYSTEM_ALERT_WINDOW` (draw over other
+apps) and `RECORD_AUDIO`, which come from library defaults; Emerald uses
+neither yet. They could be removed with `android.blockedPermissions` in
+`app.config.ts`, keeping `RECORD_AUDIO` if the Lecture Time Machine is built.
+Android asks before granting either, so nothing is used without consent.
+
 ## Dependencies
 
 `npm audit` reports 20 moderate issues, all from `minimatch` (a regular
