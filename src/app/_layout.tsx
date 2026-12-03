@@ -27,6 +27,7 @@ import { configureNotifications } from '@/services/notifications';
 import { useReminderPrefs } from '@/services/reminders';
 import { loadSkia } from '@/services/skiaLoader';
 import { useFocusStore } from '@/stores/focusStore';
+import { useSessionPlanStore } from '@/stores/sessionPlanStore';
 import { useInkSettings } from '@/stores/inkSettingsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -50,6 +51,7 @@ async function bootApp(): Promise<BootState> {
     await useReminderPrefs.getState().load();
     await tutorRepo.recoverInterrupted(db());
     await useFocusStore.getState().restore();
+    await useSessionPlanStore.getState().restore();
     configureNotifications().catch(() => undefined);
     return { status: 'ready' };
   } catch (e) {

@@ -10,7 +10,7 @@ import { loadKnowledge, prerequisitesOf } from '@/features/knowledge/queries';
 import type { Table } from '@/stores/dataStore';
 import { addDays, atMinutes, startOfDay, startOfWeek } from '@/utils/date';
 
-import { EXAM_SOON_DAYS, planNextSteps } from './nextStep';
+import { EXAM_SOON_DAYS, planNextSteps, type NextStepInput } from './nextStep';
 
 export type AgendaItem = {
   key: string;
@@ -127,17 +127,16 @@ export const NEXT_STEP_TABLES: Table[] = [
 
 const OPEN_MISTAKE = new Set(['suspected', 'verified']);
 
-/** Suggestions and today's quests for Home. Kept apart so a slow learner-model read never delays the overview. */
-export async function loadNextSteps(weekStartsOn: 0 | 1, now = Date.now()) {
+/** What the planners read: due work, exams soon, and concept estimates. */
+export async function loadStepInput(now = Date.now()): Promise<NextStepInput> {
   const database = db();
-  const [knowledge, cardsDue, recall, exams, quests] = await Promise.all([
+  const [knowledge, cardsDue, recall, exams] = await Promise.all([
     loadKnowledge(database, now),
     libraryRepo.flashcardsDue(database, now),
     recallRepo.dueByNotebook(database, now),
     examsRepo.listBetween(database, now, now + EXAM_SOON_DAYS * 86_400_000),
-    progressRepo.currentQuests(database, now, weekStartsOn),
   ]);
-  const steps = planNextSteps({
+  return {
     now,
     cardsDue,
     recall,
@@ -153,8 +152,13 @@ export async function loadNextSteps(weekStartsOn: 0 | 1, now = Date.now()) {
       exposure: c.estimate.exposure,
       prerequisites: prerequisitesOf(knowledge, c.id),
     })),
-  });
-  return { steps, quests: quests.filter((q) => q.status !== 'dismissed') };
+  };
+}
+
+/** Suggestions and today's quests for Home. Kept apart so a slow learner-model read never delays the overview. */
+export async function loadNextSteps(weekStartsOn: 0 | 1, now = Date.now()) {
+  const [input, quests] = await Promise.all([loadStepInput(now), progressRepo.currentQuests(db(), now, weekStartsOn)]);
+  return { steps: planNextSteps(input), quests: quests.filter((q) => q.status !== 'dismissed') };
 }
 
 export type NextStepsData = Awaited<ReturnType<typeof loadNextSteps>>;

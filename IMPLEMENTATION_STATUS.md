@@ -160,7 +160,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.18 | Interactive lesson schema: save, resume, edit | ⬜ | |
 | 3.19 | Portfolio | ⬜ | |
 | 3.20 | Formula and theorem library | ⬜ | |
-| 3.21 | Smart sessions of 5, 15, 30 or 60 minutes | ⬜ | |
+| 3.21 | Smart sessions of 5, 15, 30 or 60 minutes | ✅ | Focus → Smart session: a plan built from what is due (mistake reassessments, flashcards, covered notes, weakest concept, exam within two weeks), filled in priority order, always adding up to the chosen length, with 2 minutes to note what to revisit from 15 minutes up. Starts as one focus block; the plan stays as a checklist while it runs and survives a restart. Planner tested in tests/focus/smartSession.test.ts |
 | 3.22 | Confidence calibration | 🟡 | Descriptive calibration (Brier, over/underconfidence, hint reliance) from confidence ratings on evidence; not yet asked for during practice |
 | 3.23–3.39 | Notes QoL: favourite pens, eyedropper, scribble erase, shape snap, ruler, laser, page bookmarks, outline, hyperlinks, multi-note tabs, recently closed, session restore, covers, stamps, version history, S Pen actions | ⬜ | Taken in small slices |
 | 3.40 | Command palette + keyboard shortcuts | 🟡 | Search doubles as a command palette (create, import, focus, theme, sidebar, every destination). Formula/Ask Emerald/graph commands join as those land |

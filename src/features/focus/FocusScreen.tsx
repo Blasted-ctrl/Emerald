@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, CourseTab, FieldLabel, IconButton, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
+import { Button, Card, CourseTab, FieldLabel, IconButton, Screen, SectionHeader, SegmentedControl, Text, TextField } from '@/components/ui';
 import { db } from '@/database/client';
 import { coursesRepo } from '@/database/repositories/courses';
 import { CoursePicker } from '@/features/courses/CoursePicker';
@@ -17,6 +17,7 @@ import { fontFamily, radius, space } from '@/theme/tokens';
 
 import { useFocusReadout } from './FocusIndicator';
 import { SessionHistory } from './SessionHistory';
+import { PlanChecklist, SmartSessionCard } from './SmartSessionCard';
 import { elapsedMs, type FocusMode } from './timer';
 
 export function FocusScreen() {
@@ -25,7 +26,19 @@ export function FocusScreen() {
   return (
     <Screen title="Focus" subtitle="Timed blocks are logged as study sessions when they finish">
       <View style={[styles.columns, !twoColumns && styles.stack]}>
-        <View style={styles.main}>{active ? <RunningPanel /> : <SetupPanel />}</View>
+        <View style={[styles.main, { gap: space[6] }]}>
+          {active ? (
+            <>
+              <RunningPanel />
+              <PlanChecklist focusId={active.id} />
+            </>
+          ) : (
+            <>
+              <SmartSessionCard />
+              <SetupPanel />
+            </>
+          )}
+        </View>
         <View style={styles.side}>
           <SessionHistory />
         </View>
@@ -49,6 +62,7 @@ function SetupPanel() {
 
   return (
     <Card style={{ gap: space[5] }}>
+      <SectionHeader title="Custom timer" style={{ marginBottom: -space[2] }} />
       <SegmentedControl
         accessibilityLabel="Timer mode"
         value={mode}
