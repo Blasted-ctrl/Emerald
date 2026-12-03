@@ -306,7 +306,7 @@ function PdfThumb({ doc, index, selected }: { doc: DocumentSummary; index: numbe
   }, [doc, index]);
   return (
     <View style={{ borderWidth: 1, borderColor: selected ? colors.primary : colors.hairlineStrong, borderRadius: 4, padding: 1 }}>
-      {uri ? <Image source={{ uri }} style={{ width, height }} resizeMode="contain" /> : <View style={{ width, height, backgroundColor: '#FFFFFF' }} />}
+      {uri ? <Image accessible={false} accessibilityIgnoresInvertColors source={{ uri }} style={{ width, height }} resizeMode="contain" /> : <View style={{ width, height, backgroundColor: '#FFFFFF' }} />}
     </View>
   );
 }

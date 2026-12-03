@@ -83,7 +83,7 @@ export function EmbedPicker({ onPick, onClose }: { onPick: (kind: EmbedKind, tar
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View accessibilityViewIsModal style={[styles.dialog, { maxHeight: win.height * 0.85, backgroundColor: colors.surface, borderColor: colors.hairlineStrong }]}>
           <Text variant="title" accessibilityRole="header">
             Place a block on this page

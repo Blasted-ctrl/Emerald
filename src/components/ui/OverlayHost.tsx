@@ -39,6 +39,7 @@ function ConfirmDialog() {
       <Pressable
         style={[styles.scrim, { backgroundColor: colors.scrim }]}
         onPress={() => resolve(false)}
+        accessibilityRole="button"
         accessibilityLabel="Dismiss dialog"
       >
         {request ? (

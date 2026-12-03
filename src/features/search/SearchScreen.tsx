@@ -223,7 +223,7 @@ export function SearchScreen() {
   if (!isTablet) return panel;
   return (
     <Animated.View entering={FadeIn.duration(160)} style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => closeModal(router)} accessibilityLabel="Close search" />
+      <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={() => closeModal(router)} accessibilityLabel="Close search" />
       <Animated.View entering={FadeInDown.duration(220)} style={styles.wrap}>
         {panel}
       </Animated.View>

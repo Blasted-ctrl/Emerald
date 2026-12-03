@@ -118,7 +118,7 @@ function PdfThumb({ item, width }: { item: LibraryItem; width: number }) {
   return (
     <View style={{ width: width + 4, height: height + 4, padding: 1, borderRadius: 4, borderWidth: 1, borderColor: colors.hairlineStrong }}>
       {shown ? (
-        <Image source={{ uri: shown }} style={{ width, height, backgroundColor: '#FFFFFF' }} resizeMode="contain" />
+        <Image accessible={false} accessibilityIgnoresInvertColors source={{ uri: shown }} style={{ width, height, backgroundColor: '#FFFFFF' }} resizeMode="contain" />
       ) : (
         <View style={{ width, height, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
           <FileText size={iconSize.md} color={colors.textMuted} strokeWidth={iconStroke} />

@@ -160,7 +160,7 @@ export function FormSheet({
     >
       {isTablet ? (
         <Animated.View entering={FadeIn.duration(180)} style={[styles.fill, styles.center, { backgroundColor: colors.scrim }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close form" />
+          <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close form" />
           <Animated.View entering={FadeInDown.duration(260)} style={styles.tabletPanelWrap}>
             {panel}
           </Animated.View>

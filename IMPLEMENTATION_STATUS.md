@@ -134,7 +134,7 @@ A row is never marked ✅ just because a screen exists.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 2.52 | Security review, accessibility pass, performance profiles, offline and lifecycle checks | 🟡 | |
+| 2.52 | Security review, accessibility pass, performance profiles, offline and lifecycle checks | ✅ | Accessibility: every pressable in src now has a role and a name (icon-only controls go through IconButton, which requires a label); modal scrims are announced as buttons; page thumbnails inside labelled rows are hidden from screen readers; text caps font scaling at 1.6x; theme contrast is covered by tests/theme/contrast.test.ts. Security: SQL is parameterised (only constant table and column names are interpolated); LIKE terms escape % and _; links open only for http, https and mailto; the code sandbox WebView has no file access, no new windows and only its own page; the AI server checks its token in constant time and rate-limits per IP; no keys in the bundle. npm audit lists 20 moderate minimatch ReDoS issues, all in build and test tooling (expo fingerprint, jest), not in the shipped app; the fix needs a breaking Expo downgrade, so it is left until Expo updates. Performance: budgets in tests/perf for the ink engine and for Connections on a 2.7 MB library (13 ms in Node); every table is covered by a primary key, unique or explicit index. Lifecycle: ink pages, exam answers and Studio progress are written when the app goes to the background. Not checked on a device: TalkBack reading order and real-tablet timings. |
 
 ## D3 — Advanced learning
 

@@ -135,7 +135,7 @@ function MenuPopover({ anchor, entries }: { anchor: Anchor; entries: MenuEntry[]
   const top = below + height <= win.height - space[2] ? below : Math.max(space[2], anchor.y - height - 4);
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={closeOverlay}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={closeOverlay} accessibilityLabel="Close menu" />
+      <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={closeOverlay} accessibilityLabel="Close menu" />
       <View
         accessibilityRole="menu"
         style={[styles.menu, { left, top, backgroundColor: colors.surface, borderColor: colors.hairlineStrong }]}
@@ -179,7 +179,7 @@ function Dialog({ title, children, actions, width = 440 }: { title: string; chil
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={closeOverlay}>
       <View style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeOverlay} accessibilityLabel="Close dialog" />
+        <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={closeOverlay} accessibilityLabel="Close dialog" />
         <View
           accessibilityViewIsModal
           style={[

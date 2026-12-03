@@ -24,7 +24,7 @@ export default function MoreSheet() {
 
   return (
     <Animated.View entering={FadeIn.duration(160)} style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => closeModal(router)} accessibilityLabel="Close menu" />
+      <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={() => closeModal(router)} accessibilityLabel="Close menu" />
       <Animated.View
         entering={SlideInDown.duration(260)}
         style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.hairlineStrong, paddingBottom: insets.bottom + space[3] }]}

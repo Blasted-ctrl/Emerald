@@ -63,7 +63,7 @@ function Menu({ anchor, entries, onClose }: { anchor: Anchor; entries: MenuEntry
   const top = below + height <= win.height - space[2] ? below : Math.max(space[2], anchor.y - height - 4);
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" />
+      <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" />
       <View accessibilityRole="menu" style={[styles.menu, { left, top, backgroundColor: colors.surface, borderColor: colors.hairlineStrong }]}>
         {entries.map((e) => (
           <PressableScale
@@ -96,7 +96,7 @@ function Dialog({ title, children, actions, onClose, width = 480 }: { title: str
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close dialog" />
+        <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close dialog" />
         <View
           accessibilityViewIsModal
           style={[styles.dialog, { maxWidth: width, maxHeight: win.height * 0.85, backgroundColor: colors.surface, borderColor: colors.hairlineStrong }]}

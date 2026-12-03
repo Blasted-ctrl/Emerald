@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { db } from '@/database/client';
 import { studioRepo } from '@/database/repositories/studio';
@@ -21,8 +22,17 @@ export function useArtifactState<T>(artifactId: string, initial: () => T): [T, (
     if (value !== null) studioRepo.saveState(db(), artifactId, value).catch((e: unknown) => console.warn('[studio] progress not saved', e));
   }, [artifactId]);
 
-  // Write anything outstanding when the output closes.
-  useEffect(() => flush, [flush]);
+  // Write anything outstanding when the output closes, or when the app is
+  // backgrounded (the system may end it before the timer fires).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') flush();
+    });
+    return () => {
+      sub.remove();
+      flush();
+    };
+  }, [flush]);
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {
