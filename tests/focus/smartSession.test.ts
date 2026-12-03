@@ -74,3 +74,11 @@ describe('smart sessions', () => {
     expect(planGoal(planSession(15, busy))).toMatch(/^Smart session: reassess a past mistake, review flashcards/);
   });
 });
+
+describe('manual override', () => {
+  it('refills the plan when a block is skipped', () => {
+    const p = planSession(5, busy, new Set(['mistake-m1']));
+    expect(p.blocks.map((b) => [b.kind, b.minutes])).toEqual([['review', 5]]);
+    expect(sum(planSession(30, busy, new Set(['cards', 'mistake-m1'])))).toBe(30);
+  });
+});

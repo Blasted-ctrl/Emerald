@@ -109,14 +109,15 @@ function candidates(input: NextStepInput): Candidate[] {
   return out;
 }
 
-export function planSession(minutes: number, input: NextStepInput): SessionPlan {
+/** `skip` holds block keys the student removed; the plan refills from the next candidates. */
+export function planSession(minutes: number, input: NextStepInput, skip: ReadonlySet<string> = new Set()): SessionPlan {
   const total = Math.max(1, Math.round(minutes));
   const reflect = total >= 15 ? REFLECT_MINUTES : 0;
   let left = total - reflect;
   const blocks: SessionBlock[] = [];
 
   for (const c of candidates(input)) {
-    if (left < c.min) continue;
+    if (skip.has(c.key) || left < c.min) continue;
     const give = Math.min(c.ideal, left);
     const { ideal: _ideal, min: _min, ...block } = c;
     blocks.push({ ...block, minutes: give });

@@ -1,9 +1,9 @@
 import { useRouter, type Href } from 'expo-router';
-import { Check, ChevronRight, Play } from 'lucide-react-native';
+import { Check, ChevronRight, Play, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, PressableScale, SectionHeader, SegmentedControl, Text } from '@/components/ui';
+import { Button, Card, IconButton, PressableScale, SectionHeader, SegmentedControl, Text } from '@/components/ui';
 import { loadStepInput } from '@/features/dashboard/queries';
 import { useNow } from '@/hooks/useNow';
 import { useQuery } from '@/hooks/useQuery';
@@ -30,9 +30,10 @@ export function SmartSessionCard() {
   const attach = useSessionPlanStore((s) => s.attach);
   const [length, setLength] = useState<SessionLength>(15);
   const [starting, setStarting] = useState(false);
+  const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
   const hour = Math.floor(useNow(60_000) / 3_600_000);
   const input = useQuery(() => loadStepInput(), [...TABLES], [hour]);
-  const plan = input.data ? planSession(length, input.data) : null;
+  const plan = input.data ? planSession(length, input.data, skip) : null;
 
   const onStart = async () => {
     if (!plan) return;
@@ -50,7 +51,11 @@ export function SmartSessionCard() {
 
   return (
     <Card style={{ gap: space[4] }}>
-      <SectionHeader title="Smart session" detail="from what is due" />
+      <SectionHeader
+        title="Smart session"
+        detail="from what is due"
+        action={skip.size ? <Button label={`Restore ${skip.size} skipped`} size="sm" variant="ghost" onPress={() => setSkip(new Set())} /> : undefined}
+      />
       <SegmentedControl
         accessibilityLabel="Session length"
         value={length}
@@ -60,7 +65,12 @@ export function SmartSessionCard() {
       {plan ? (
         <View>
           {plan.blocks.map((b, i) => (
-            <PlanRow key={b.key} block={b} first={i === 0} />
+            <PlanRow
+              key={b.key}
+              block={b}
+              first={i === 0}
+              onSkip={b.kind === 'reflect' || b.kind === 'free' ? undefined : () => setSkip(new Set([...skip, b.key]))}
+            />
           ))}
         </View>
       ) : null}
@@ -69,7 +79,19 @@ export function SmartSessionCard() {
   );
 }
 
-function PlanRow({ block, first, done, onToggle }: { block: SessionBlock; first: boolean; done?: boolean; onToggle?: () => void }) {
+function PlanRow({
+  block,
+  first,
+  done,
+  onToggle,
+  onSkip,
+}: {
+  block: SessionBlock;
+  first: boolean;
+  done?: boolean;
+  onToggle?: () => void;
+  onSkip?: () => void;
+}) {
   const { colors } = useTheme();
   const router = useRouter();
   const href = hrefOf(block);
@@ -114,8 +136,9 @@ function PlanRow({ block, first, done, onToggle }: { block: SessionBlock; first:
             {block.detail}
           </Text>
         </View>
-        {href ? <ChevronRight size={iconSize.sm} color={colors.textMuted} strokeWidth={iconStroke} /> : null}
+        {href && !onSkip ? <ChevronRight size={iconSize.sm} color={colors.textMuted} strokeWidth={iconStroke} /> : null}
       </PressableScale>
+      {onSkip ? <IconButton icon={X} label={`Skip ${block.title}`} onPress={onSkip} /> : null}
     </View>
   );
 }
