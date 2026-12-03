@@ -44,7 +44,7 @@ A row is never marked ✅ just because a screen exists.
 | 1.13 | Focus: Pomodoro, stopwatch, custom, timestamps, history | ✅ | |
 | 1.14 | Analytics | ✅ | Readiness is not shown (no defined methodology yet, see 2.40) |
 | 1.15 | Settings, backup/restore/export | ✅ | |
-| 1.16 | Keyboard shortcuts | ⬜ | Planned with the command palette (3.40) |
+| 1.16 | Keyboard shortcuts | 🟡 | Ctrl/⌘+K search and commands, Ctrl/⌘+B sidebar (browser build). Android only sends key events to the focused view, so global shortcuts on the tablet need a native hook (not done) |
 | 1.17 | EAS profiles, signed APK, docs | ✅ | 0.3.0-3 built. ⛔ Install on the tablet is for the user to do |
 
 ## D2 — Master directive
@@ -163,7 +163,7 @@ A row is never marked ✅ just because a screen exists.
 | 3.21 | Smart sessions of 5, 15, 30 or 60 minutes | ⬜ | |
 | 3.22 | Confidence calibration | ⬜ | |
 | 3.23–3.39 | Notes QoL: favourite pens, eyedropper, scribble erase, shape snap, ruler, laser, page bookmarks, outline, hyperlinks, multi-note tabs, recently closed, session restore, covers, stamps, version history, S Pen actions | ⬜ | Taken in small slices |
-| 3.40 | Command palette and keyboard shortcuts | ⬜ | |
+| 3.40 | Command palette + keyboard shortcuts | 🟡 | Search doubles as a command palette (create, import, focus, theme, sidebar, every destination). Formula/Ask Emerald/graph commands join as those land |
 | 3.41 | Saved workspaces | ⬜ | |
 | 3.42 | AI personalisation preferences; inspectable observations | ⬜ | |
 | 3.43 | Prompt versioning and an evaluation suite | ⬜ | |

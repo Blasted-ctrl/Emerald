@@ -21,7 +21,10 @@ import { db } from '@/database/client';
 import { searchAll, type SearchKind, type SearchResult } from '@/database/repositories/search';
 import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/theme/ThemeProvider';
+import { showError } from '@/stores/overlayStore';
 import { closeModal } from '@/utils/navigation';
+
+import { matchCommands, type Command } from './commands';
 import { fontFamily, iconSize, iconStroke, radius, space } from '@/theme/tokens';
 
 const KIND_META: Record<SearchKind, { label: string; icon: LucideIcon }> = {
@@ -93,6 +96,38 @@ export function SearchScreen() {
     });
   };
 
+  const commands = matchCommands(q);
+  const runCommand = (c: Command) => {
+    closeModal(router);
+    requestAnimationFrame(() => {
+      if (c.href) router.navigate(c.href as never);
+      else Promise.resolve(c.run?.()).catch(showError);
+    });
+  };
+
+  const actions = commands.length ? (
+    <View style={{ marginBottom: space[3] }}>
+      <Text variant="caption" tone="muted" style={styles.groupLabel}>
+        Actions
+      </Text>
+      {commands.map((c) => (
+        <PressableScale
+          key={c.id}
+          static
+          accessibilityRole="button"
+          accessibilityLabel={c.label}
+          onPress={() => runCommand(c)}
+          style={({ pressed }) => [styles.result, { backgroundColor: pressed ? colors.raised : 'transparent' }]}
+        >
+          <c.icon size={iconSize.sm} color={colors.textMuted} strokeWidth={iconStroke} />
+          <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+            {c.label}
+          </Text>
+        </PressableScale>
+      ))}
+    </View>
+  ) : null;
+
   const grouped = ORDER.map((k) => ({ kind: k, items: results.filter((r) => r.kind === k) })).filter((g) => g.items.length);
 
   const panel = (
@@ -109,25 +144,28 @@ export function SearchScreen() {
           autoFocus
           value={query}
           onChangeText={setQuery}
-          placeholder="Search courses, assignments, exams, notes"
+          placeholder="Search or type a command"
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.primary}
           accessibilityLabel="Search"
           returnKeyType="search"
           style={[styles.input, { color: colors.text }]}
-          onSubmitEditing={() => results[0] && open(results[0])}
+          onSubmitEditing={() => (results[0] ? open(results[0]) : commands[0] && q ? runCommand(commands[0]) : undefined)}
         />
         <IconButton icon={X} label="Close search" onPress={() => closeModal(router)} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.results}>
+        {actions}
         {query.trim().length < 2 ? (
           <Text variant="small" tone="muted" style={styles.hint}>
             Type at least two characters. Searches course names and codes, professors, assignments, exams, notebook and document titles, flashcards and tutor conversations.
           </Text>
         ) : !searching && grouped.length === 0 ? (
-          <Text variant="small" tone="muted" style={styles.hint}>
-            No matches for “{query.trim()}”
-          </Text>
+          commands.length ? null : (
+            <Text variant="small" tone="muted" style={styles.hint}>
+              No matches for “{query.trim()}”
+            </Text>
+          )
         ) : (
           grouped.map((g) => {
             const Meta = KIND_META[g.kind];

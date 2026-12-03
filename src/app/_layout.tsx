@@ -19,6 +19,7 @@ import { tutorRepo } from '@/database/repositories/tutor';
 import { RemindersSync } from '@/features/calendar/RemindersSync';
 import { FocusTicker } from '@/features/focus/FocusTicker';
 import { ProgressSync } from '@/features/progress/ProgressSync';
+import { KeyboardShortcuts } from '@/features/search/KeyboardShortcuts';
 import { useAiConnection } from '@/services/ai/connection';
 import { recoverInterruptedRestoreAtStartup } from '@/services/backup';
 import { configureNotifications } from '@/services/notifications';
@@ -98,6 +99,7 @@ export default function RootLayout() {
               <FocusTicker />
               <RemindersSync />
               <ProgressSync />
+              <KeyboardShortcuts />
               <OverlayHost />
             </>
           )}
